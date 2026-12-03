@@ -35,35 +35,52 @@ const projects = [
     featured: true,
   },
   {
+    title: "Hackatrak",
+    description:
+      "A work log that writes itself: instead of asking you to track time, a Go CLI reads your git history and file-touch times, resolves each path to a project and an Obsidian wikilink, and splices one bullet per project into the right day of your weekly note. Re-runs stay idempotent via an invisible marker comment, so each line only ever replaces itself. Pure-Go SQLite keeps it CGO-free and everything on your machine.",
+    summary: "Local-first work log that reconstructs your week from git activity.",
+    tech: ["Go", "Cobra", "SQLite", "Git", "Obsidian"],
+    github: "https://github.com/hackastak/hackatrak",
+    live: "",
+    featured: true,
+  },
+  {
+    title: "stakdash",
+    description:
+      "A local cockpit that puts one uniform interface over two moving targets — the Staksmith harness and my Obsidian vault. An Express server wraps Staksmith's own scripts and shells out to headless Claude, so it drives skills, commands, and agents while showing live stats for both, all bound to localhost on my existing subscription with zero API credits.",
+    summary: "Local web cockpit for the Staksmith harness and Obsidian vault.",
+    tech: ["TypeScript", "React", "Express", "Vite"],
+    github: "https://github.com/hackastak/stakdash",
+    live: "",
+    featured: false,
+  },
+  {
+    title: "Stethoscope",
+    description:
+      "Listens to how a team reviews code — reciprocity, rubber-stamps, cycle time — then layers an LLM narrative on top that is forced to cite the underlying numbers rather than invent them. A Fastify API keeps the GitHub token server-side; the React UI only ever talks to the proxy, so no secret reaches the browser.",
+    summary: "Code-review team insights with an LLM narrative that cites the data.",
+    tech: ["TypeScript", "Fastify", "React", "SQLite", "Anthropic API"],
+    github: "https://github.com/hackastak/stethoscope",
+    live: "",
+    featured: false,
+  },
+  {
+    title: "stakagents",
+    description:
+      "A framework for prototyping, running, and evaluating AI agents, built on LangChain, LangGraph, and LiteLLM. A modular agent core with a registry, OpenTelemetry tracing wired in from the start, a FastAPI service surface, and a dedicated evals module — the scaffolding I reach for before an agent idea is worth hardening.",
+    summary: "Agent prototyping framework with tracing, evals, and model routing.",
+    tech: ["Python", "LangGraph", "LiteLLM", "FastAPI", "OpenTelemetry"],
+    github: "https://github.com/hackastak/stakagents",
+    live: "",
+    featured: false,
+  },
+  {
     title: "BillScribe",
     description:
       "A subscription SaaS end to end, not just invoice CRUD: Stripe Checkout for plans, a webhook route that reconciles subscription state server-side, Supabase SSR auth, and Drizzle-typed queries. Invoice PDFs are generated with jsPDF rather than by spinning up a headless browser.",
     summary: "Invoicing SaaS: Stripe subscriptions and PDF export.",
     tech: ["Next.js", "TypeScript", "Supabase", "Stripe", "Drizzle ORM", "jsPDF"],
     github: "https://github.com/hackastak/BillScribe",
-    live: "https://bill-scribe.vercel.app",
-    featured: true,
-  },
-  {
-    // Deliberately not featured: the public repo is still an architecture
-    // spike ("desktop skeleton (Spike B)" in its README), so the compact row
-    // says so rather than implying a shipped app.
-    title: "Waystone",
-    description:
-      "A PARA-method desktop notes app, currently proving out its riskiest seam: the JS ↔ Rust ↔ SQLite round-trip. Milkdown has to stay in the webview because it's ProseMirror, so search, indexing, and file I/O live in Rust behind a single Tauri invoke boundary.",
-    summary: "PARA notes app for desktop — Tauri and Rust architecture spike.",
-    tech: ["Tauri v2", "Rust", "React", "TypeScript", "Milkdown", "SQLite FTS5"],
-    github: "https://github.com/hackastak/waystone",
-    live: "",
-    featured: false,
-  },
-  {
-    title: "ProtoFlow",
-    description:
-      "Subscription-based 3D modeling, product design, and prototyping service. Tiered plans for design, printing, and shipping with request tracking, file storage, and Stripe billing.",
-    summary: "Subscription 3D modeling service with request tracking.",
-    tech: ["Next.js", "TypeScript", "Supabase", "Stripe", "Drizzle ORM"],
-    github: "",
     live: "",
     featured: false,
   },
