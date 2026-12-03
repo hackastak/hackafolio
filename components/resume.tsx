@@ -16,12 +16,12 @@ const RESUME_PDF_AVAILABLE = false
 const experience = [
   {
     title: "Full-Stack AI Engineer",
-    company: "SAP, Inc.", 
+    company: "SAP, Inc.",
     companyUrl: "#",
     period: "2025 — Present",
     description:
-      "Building production AI agent tooling, MCP integrations, and Claude SDK-powered workflows for enterprise teams. Day-job lessons feed The HackaStak's AI x developer pillar.",
-    skills: ["TypeScript", "JavaScript", "Gremlin", "Claude SDK", "MCP", "Next.js", "Python", "Graph DBs"],
+      "Leading a team of engineers and driving AI adoption across engineering teams at SAP. Building production AI agent tooling, MCP integrations, and Claude SDK-powered workflows, and teaching other engineers how to fold AI into their daily workflows. Day-job lessons feed The HackaStak's AI x developer pillar.",
+    skills: ["Technical Leadership", "AI Enablement", "TypeScript", "Gremlin", "Claude SDK", "MCP", "Next.js", "Python", "Graph DBs"],
   },
   {
     title: "Full-Stack Engineer",
@@ -29,7 +29,7 @@ const experience = [
     companyUrl: "#",
     period: "2022 — 2025",
     description:
-      "Owned the customer-facing application — design system, accessibility, and performance work. Mentored teammates and shipped the features that moved the metrics.",
+      "Built and maintained the customer-facing application through work on the design system, accessibility, and performance work. Mentored teammates and shipped the features that moved the metrics.",
     skills: ["Java", "Springboot", "SQL", "React", "TypeScript", "JavaScript", "Next.js", "Tailwind"],
   },
   {
