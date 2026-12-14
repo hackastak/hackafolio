@@ -59,7 +59,7 @@ const experience = [
 const selfTaught = {
   headline: "Self-Taught",
   blurb:
-    "BS in Mechanical Engineering, then software on nights and weekends. Engineering fundamentals from the degree, the stack from side projects, OSS, and shipping in public. Bootcamp grads, juniors, and career-changers are exactly who The HackaStak is for.",
+    "BS in Mechanical Engineering from the University of Mississippi, then software on nights and weekends. Engineering fundamentals from the degree, the stack from side projects, OSS, and shipping in public. Bootcamp grads, juniors, and career-changers are exactly who The HackaStak is for.",
   highlights: [
     "Published CLIs to Homebrew",
     "Contributing to MCP / agent ecosystem",
