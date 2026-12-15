@@ -79,6 +79,12 @@ export function Footer() {
             Say Hello
             <ArrowUpRight className="w-4 h-4" />
           </Link>
+          <p className="mt-6 text-sm text-muted-foreground">
+            Want help using AI at work or at home?{" "}
+            <Link href="/business" className="text-primary underline-offset-4 hover:underline">
+              See AI Coaching
+            </Link>
+          </p>
         </div>
 
         {/* Bottom Section */}
