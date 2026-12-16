@@ -11,6 +11,7 @@ const navItems = [
   { label: "Projects", href: "#projects" },
   { label: "Writing", href: "#blog" },
   { label: "Experience", href: "#resume" },
+  { label: "AI Coaching", href: "/business" },
 ]
 
 const GITHUB_URL = "https://github.com/hackastak"

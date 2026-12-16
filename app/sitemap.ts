@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 
 /**
- * Single-page site, so the sitemap is just the apex.
+ * The apex portfolio plus the /business (AI Coaching) landing page.
  *
  * `/blog/[slug]` is deliberately EXCLUDED: those pages set
  * `rel="canonical"` → the original Medium URL (see Open_Questions #4), so
@@ -14,6 +14,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: 'https://hackastak.com',
       changeFrequency: 'weekly',
       priority: 1,
+    },
+    {
+      url: 'https://hackastak.com/business',
+      changeFrequency: 'monthly',
+      priority: 0.9,
     },
   ]
 }
