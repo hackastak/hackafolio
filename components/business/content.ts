@@ -9,7 +9,6 @@
  * #27 (three ways to work together, no prices).
  */
 
-// TODO(#26): replace with the real Cal.com event link once the account exists.
 export const BOOKING_URL = "https://cal.com/hackastak/30min"
 export const BUSINESS_EMAIL = "hunter@hackastak.com"
 
