@@ -1,0 +1,123 @@
+import { createRing, type Ring } from "./ring"
+import type { Pose } from "./spring"
+
+export type Stage = Readonly<{
+  width: number
+  height: number
+  bookWidth: number
+  bookHeight: number
+  bookDepth: number
+  narrow: boolean
+}>
+
+export type Pointer = Readonly<{ x: number; y: number }>
+
+const NARROW_MAX = 760
+/** Base tilt per book (deg), cycled when there are more than 12 books. */
+const TILTS = [-16, 12, -8, 15, -13, 9, -18, 11, -6, 17, -12, 7]
+
+export function bookSize(viewportWidth: number) {
+  const width =
+    viewportWidth < NARROW_MAX
+      ? Math.min(0.3 * viewportWidth, 140)
+      : Math.min(230, Math.max(130, 0.128 * viewportWidth))
+  return { width, height: width * 1.327, depth: width * 0.085 }
+}
+
+export function measureStage(width: number, height: number): Stage {
+  const book = bookSize(width)
+  return { width, height, bookWidth: book.width, bookHeight: book.height, bookDepth: book.depth, narrow: width < NARROW_MAX }
+}
+
+export function ringFor(stage: Stage): Ring {
+  const { width: W, height: H, narrow } = stage
+  return createRing({ cx: W / 2, cy: 0.53 * H, rx: (narrow ? 0.5 : 0.42) * W, ry: (narrow ? 0.42 : 0.43) * H })
+}
+
+export const seedOf = (i: number) => Math.sin(i * 91.7) * 0.5 + 0.5
+export const tiltOf = (i: number) => TILTS[i % TILTS.length]
+
+const smoothstep = (t: number) => t * t * (3 - 2 * t)
+
+/** Hidden, tiny, at the headline: where every book starts before the intro burst. */
+export function introPose(stage: Stage): Pose {
+  return { x: stage.width / 2, y: stage.height / 2, z: 0, rx: 0, ry: 0, rz: 0, s: 0.15, o: 0, open: 0 }
+}
+
+type OrbitContext = Readonly<{
+  stage: Stage
+  ring: Ring
+  index: number
+  count: number
+  phase: number
+  time: number
+  pointer: Pointer | null
+  hovered: boolean
+}>
+
+/** Target pose for one book in the orbit: ring slot plus clearance, parallax, bob, tilt, repel, and hover. */
+export function orbitPose({ stage, ring, index, count, phase, time, pointer, hovered }: OrbitContext): Pose {
+  const { width: W, height: H, bookWidth: BW, bookHeight: BH } = stage
+  const seed = seedOf(index)
+  const home = ring.pointAt(phase / (2 * Math.PI) + index / count)
+  let { x, y } = home
+  let s = 1
+
+  // Top clearance: books crossing the top center rise and shrink so the header stays clear.
+  const dx = Math.abs(x - W / 2)
+  if (dx < 0.2 * W && y < 0.53 * H) {
+    const f = smoothstep(1 - dx / (0.2 * W))
+    y -= f * (0.17 * H + 0.35 * BH)
+    s *= 1 - 0.25 * f
+  }
+
+  const mx = pointer ? pointer.x / W : 0.5
+  const my = pointer ? pointer.y / H : 0.5
+  const depth = 0.6 + seed * 0.8
+  x += (mx - 0.5) * -38 * depth
+  y += (my - 0.5) * -26 * depth + Math.sin(time * 0.7 + index * 1.7) * 5
+
+  // Cursor repel, measured from the book's current target (after parallax and bob). A hovered book stays put.
+  if (pointer && !hovered) {
+    const ex = x - pointer.x
+    const ey = y - pointer.y
+    const d = Math.hypot(ex, ey)
+    const radius = 1.25 * BW
+    if (d > 0 && d < radius) {
+      const push = (1 - d / radius) * 0.35 * BW
+      x += (ex / d) * push
+      y += (ey / d) * push
+    }
+  }
+
+  const rz = tiltOf(index) + Math.sin(time * 0.5 + index * 1.3) * 2
+  return {
+    x,
+    y,
+    z: hovered ? 70 : 0,
+    rx: (my - 0.5) * -16,
+    ry: (mx - 0.5) * 22,
+    rz: hovered ? rz * 0.45 : rz,
+    s: hovered ? s * 1.07 : s,
+    o: 1,
+    open: hovered ? 0.06 : 0,
+  }
+}
+
+/** Centered grid of `count` books, 6 columns (3 on phones), in the lower part of the stage. */
+export function gridPoses(stage: Stage, count: number): Pose[] {
+  const { width: W, height: H, bookWidth: BW, bookHeight: BH, narrow } = stage
+  const cols = narrow ? 3 : 6
+  const rows = Math.ceil(count / cols)
+  const s = Math.min(0.78, (0.24 * H) / BH, (0.6 * H) / (rows * BH * 1.15))
+  const cellW = BW * s * 1.25
+  const cellH = BH * s * 1.15
+  const top = 0.66 * H - ((rows - 1) * cellH) / 2
+
+  return Array.from({ length: count }, (_, i) => {
+    const row = Math.floor(i / cols)
+    const inRow = Math.min(cols, count - row * cols)
+    const col = i % cols
+    return { x: W / 2 + (col - (inRow - 1) / 2) * cellW, y: top + row * cellH, z: 0, rx: 0, ry: 0, rz: 0, s, o: 1, open: 0 }
+  })
+}

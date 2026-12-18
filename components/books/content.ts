@@ -7,7 +7,8 @@
  * Copy rules: `blurb` is a neutral, factual one-liner about the book. `why` is
  * Hunter's personal take and is only ever written by Hunter, never invented.
  * No em dashes. `featured` marks the (at most 12) books shown in the orbit;
- * the current set is provisional until #46.
+ * the current set is provisional until #46. Covers live in `public/books/covers`
+ * (from Open Library, resized to 480x640).
  */
 
 export const PAGE_NAME = "Books by Hackastak"
@@ -41,6 +42,8 @@ export type Book = {
   blurb: string
   why?: string
   featured?: boolean
+  /** Public path of the local cover image, or null to draw a typographic cover. */
+  cover: string | null
 }
 
 export function slugify(text: string): string {
@@ -59,7 +62,10 @@ export function topicById(id: TopicId): Topic {
   return topic
 }
 
-type BookEntry = Omit<Book, "slug">
+type BookEntry = Omit<Book, "slug" | "cover">
+
+/** Books with no usable cover image on Open Library; they get a drawn cover instead. */
+const NO_COVER: ReadonlySet<string> = new Set(["beyond-the-basic-stuff-with-python"])
 
 const entries: ReadonlyArray<BookEntry> = [
   // ── Engineering ────────────────────────────────────────────────
@@ -146,4 +152,7 @@ const entries: ReadonlyArray<BookEntry> = [
   { topic: "everyday", featured: true, title: "The Witcher", author: "Andrzej Sapkowski", blurb: "A fantasy series following monster hunter Geralt of Rivia through a morally gray world." },
 ]
 
-export const books: ReadonlyArray<Book> = entries.map((entry) => ({ ...entry, slug: slugify(entry.title) }))
+export const books: ReadonlyArray<Book> = entries.map((entry) => {
+  const slug = slugify(entry.title)
+  return { ...entry, slug, cover: NO_COVER.has(slug) ? null : `/books/covers/${slug}.jpg` }
+})

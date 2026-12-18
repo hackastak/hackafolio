@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 import { books, slugify, topics } from "./content"
 
@@ -39,6 +41,13 @@ describe("book data", () => {
 
   it("keeps copy free of em dashes (brand voice)", () => {
     for (const b of books) expect(`${b.blurb}${b.why ?? ""}`).not.toContain("—")
+  })
+
+  it("has a cover file on disk for every book that names one", () => {
+    for (const b of books) {
+      if (b.cover) expect(existsSync(join(process.cwd(), "public", b.cover)), b.cover).toBe(true)
+    }
+    expect(books.filter((b) => b.cover === null).length).toBeLessThanOrEqual(1)
   })
 
   it("features at most 12 books for the orbit", () => {

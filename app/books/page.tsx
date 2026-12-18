@@ -2,9 +2,11 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { BookBrowser } from "@/components/books/book-browser"
 import { BooksHeader } from "@/components/books/books-header"
+import { ShelfHero } from "@/components/books/shelf-hero"
 import { HEADLINE, PAGE_NAME, SUBHEAD, books, topics } from "@/components/books/content"
 
 const URL = "https://hackastak.com/books"
+const featured = books.filter((book) => book.featured)
 const DESCRIPTION = `${books.length} books Hunter Wiginton has read and recommends, for engineers, leaders, designers, product people, and anyone who wants a good story.`
 
 export const metadata: Metadata = {
@@ -56,15 +58,22 @@ export default function BooksPage() {
       />
       <BooksHeader />
       <main className="min-h-screen bg-background">
-        <div className="mx-auto max-w-6xl px-6 pt-32 pb-24">
-          <p className="font-mono text-sm text-accent">&gt; ls ~/books</p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-bold tracking-tight text-balance text-foreground md:text-6xl">
+        <ShelfHero books={featured} hint={`${books.length} books · ${topics.length} topics · hover to peek · click to find it below`}>
+          <p className="font-mono text-sm text-accent">&gt; ls ~/books --featured</p>
+          <h1 className="mt-4 max-w-3xl text-[clamp(2.25rem,5.6vw,5.25rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-foreground">
             {HEADLINE}
           </h1>
-          <p className="mt-6 max-w-2xl text-lg text-muted-foreground">{SUBHEAD}</p>
-          <div className="mt-12">
-            <BookBrowser books={books} topics={topics} />
-          </div>
+          <p className="mt-5 max-w-xl text-base text-muted-foreground md:text-lg">{SUBHEAD}</p>
+          <a
+            href="#all-books"
+            className="pointer-events-auto mt-8 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            Browse all {books.length} books
+            <span aria-hidden="true">&darr;</span>
+          </a>
+        </ShelfHero>
+        <div id="all-books" className="mx-auto max-w-6xl scroll-mt-20 px-6 pt-16 pb-24">
+          <BookBrowser books={books} topics={topics} />
         </div>
       </main>
       <footer className="border-t border-border">
