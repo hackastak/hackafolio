@@ -7,15 +7,18 @@ type TopicChipsProps = {
   total: number
   selected: TopicId | null
   onSelect: (topic: TopicId | null) => void
+  /** Accessible name for the group; set it when two chip groups share a page. */
+  label?: string
+  className?: string
 }
 
 const chipBase =
   "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-xs transition-colors"
 
 /** Terminal-flag style topic filter. Clicking the active chip clears it. */
-export function TopicChips({ topics, counts, total, selected, onSelect }: TopicChipsProps) {
+export function TopicChips({ topics, counts, total, selected, onSelect, label = "Filter by topic", className }: TopicChipsProps) {
   return (
-    <div role="group" aria-label="Filter by topic" className="flex flex-wrap gap-2">
+    <div role="group" aria-label={label} className={cn("flex flex-wrap gap-2", className)}>
       <button
         type="button"
         aria-pressed={selected === null}

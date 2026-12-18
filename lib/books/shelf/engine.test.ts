@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { bookSize, createShelfEngine, measureStage, type Pose, type ShelfInputs } from "./engine"
+import { bookSize, createShelfEngine, gridHeight, measureStage, type Pose, type ShelfInputs } from "./engine"
 
 const W = 1440
 const H = 900
 const N = 12
 const stage = measureStage(W, H)
 
-const base: ShelfInputs = { stage, pointer: null, hovered: null, drag: null, reducedMotion: false }
+const base: ShelfInputs = { stage, pointer: null, hovered: null, drag: null, layout: "orbit", active: null, reducedMotion: false }
 
 function run(engine: ReturnType<typeof createShelfEngine>, inputs: ShelfInputs, seconds: number) {
   let poses: ReadonlyArray<Pose> = []
@@ -253,5 +253,98 @@ describe("reduced motion and drag", () => {
     const first = engine.tick(1 / 60, { ...base, reducedMotion: true })
     const later = run(engine, { ...base, reducedMotion: true, drag: { index: 0, x: 10, y: 10 } }, 1)
     expect(later).toEqual(first)
+  })
+})
+
+describe("grid layout", () => {
+  const ALL = 30
+  const featured = Array.from({ length: ALL }, (_, i) => i < N)
+  const grid = (inputs: Partial<ShelfInputs> = {}, seconds = 5) =>
+    run(createShelfEngine(ALL, featured), { ...base, layout: "grid", ...inputs }, seconds)
+
+  it("lays out every active book, not just the featured ones, in 6 columns", () => {
+    const poses = grid()
+    expect(poses.every((p) => p.o > 0.95)).toBe(true)
+    expect(new Set(poses.map((p) => Math.round(p.x))).size).toBe(6)
+    expect(new Set(poses.map((p) => Math.round(p.y))).size).toBe(5)
+    for (const p of poses) {
+      expect(p.x).toBeGreaterThan(0)
+      expect(p.x).toBeLessThan(W)
+      expect(p.y).toBeGreaterThan(0.35 * H)
+    }
+  })
+
+  it("uses 3 columns on narrow viewports", () => {
+    const poses = grid({ stage: measureStage(375, 740) })
+    expect(new Set(poses.map((p) => Math.round(p.x))).size).toBe(3)
+  })
+
+  it("reports a stage height tall enough for every row", () => {
+    const poses = grid()
+    const bottom = Math.max(...poses.map((p) => p.y + (stage.bookHeight * p.s) / 2))
+    expect(gridHeight(stage, ALL)).toBeGreaterThan(bottom)
+    expect(gridHeight(stage, N)).toBe(H)
+  })
+
+  it("drops filtered-out books below the stage, faded out, and keeps the rest in the grid", () => {
+    const active = Array.from({ length: ALL }, (_, i) => i % 3 === 0)
+    const poses = grid({ active })
+    poses.forEach((p, i) => {
+      if (active[i]) {
+        expect(p.o).toBeGreaterThan(0.95)
+        expect(p.y).toBeLessThan(H)
+      } else {
+        expect(p.o).toBeLessThan(0.02)
+        expect(p.y).toBeGreaterThan(H)
+      }
+    })
+    const shown = poses.filter((_, i) => active[i])
+    expect(new Set(shown.map((p) => Math.round(p.y))).size).toBe(2)
+  })
+
+  it("kicks every book when the layout changes, so the morph has energy", () => {
+    const engine = createShelfEngine(ALL, featured)
+    run(engine, base, 5)
+    const before = run(engine, base, 0.05)
+    const morph = run(engine, { ...base, layout: "grid" }, 0.05)
+    const moved = morph.filter((p, i) => Math.abs(p.rz - before[i].rz) > 2)
+    expect(moved.length).toBeGreaterThan(ALL / 2)
+  })
+})
+
+describe("orbit with a filter", () => {
+  const ALL = 30
+  const featured = Array.from({ length: ALL }, (_, i) => i < N)
+
+  it("orbits only the featured books when nothing is filtered", () => {
+    const poses = run(createShelfEngine(ALL, featured), base, 5)
+    poses.forEach((p, i) => {
+      if (i < N) expect(p.o).toBeGreaterThan(0.95)
+      else expect(p.o).toBeLessThan(0.02)
+    })
+  })
+
+  it("re-spaces the active books evenly around the ring", () => {
+    const active = Array.from({ length: ALL }, (_, i) => i < 6)
+    const filtered = run(createShelfEngine(ALL, featured), { ...base, active }, 5)
+    const six = run(createShelfEngine(6), base, 5)
+    six.forEach((p, i) => expect(dist(filtered[i], p)).toBeLessThan(1))
+    filtered.slice(6).forEach((p) => {
+      expect(p.o).toBeLessThan(0.02)
+      expect(p.y).toBeGreaterThan(H)
+    })
+  })
+
+  it("fills the ring with non-featured matches when few featured books match", () => {
+    const active = Array.from({ length: ALL }, (_, i) => i === 0 || i >= 20)
+    const poses = run(createShelfEngine(ALL, featured), { ...base, active }, 5)
+    const shown = poses.filter((p) => p.o > 0.95)
+    expect(shown.length).toBe(11)
+    expect(poses[0].o).toBeGreaterThan(0.95)
+  })
+
+  it("orbits at most 12 books", () => {
+    const poses = run(createShelfEngine(ALL), base, 6)
+    expect(poses.filter((p) => p.o > 0.95).length).toBe(12)
   })
 })
