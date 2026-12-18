@@ -7,9 +7,11 @@ import { countByTopic } from "@/lib/books/filter"
 import { Book3D } from "./book-3d"
 import { useBooks } from "./books-state"
 import { topicById, topics, type Book } from "./content"
+import { FocusPanel } from "./focus-panel"
 import { LayoutSwitch } from "./layout-switch"
 import { ShelfContext, type ShelfControls } from "./shelf-context"
 import { TopicChips } from "./topic-chips"
+import { useFocusView } from "./use-focus-view"
 import { useReducedMotion } from "./use-reduced-motion"
 import { useShelfGestures } from "./use-shelf-gestures"
 import { useShelfLoop, type ShelfLiveInputs } from "./use-shelf-loop"
@@ -28,18 +30,18 @@ const THROW_TOASTS = ["Nice throw.", "Whoosh.", "That one flew.", "Easy, it's a 
 const SHUFFLE_TOASTS = ["Shuffled.", "Fresh order.", "Shelf remixed.", "New lineup."]
 const HINT = "Drag to throw · Scroll to spin · Click to open"
 const HINT_GRID = "Drag to throw · Click to open"
-const HINT_REDUCED = "Click a book to find it below"
+const HINT_REDUCED = "Click a book to open it"
 
 /**
  * Full-viewport hero: featured books orbit the headline as CSS 3D hardcovers.
  * Books can be dragged and thrown; scrolling or dragging empty space spins the
  * ring. The Orbit/Grid switch morphs the stage into a grid of every book, and
- * the topic chips and header search filter it. Clicking a book scrolls to its
- * card in the list below (the focus view replaces this in #44).
+ * the topic chips and header search filter it. Clicking a book opens it in
+ * the focus view.
  */
 export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
   const reducedMotion = useReducedMotion()
-  const { visible, layout, topic, setTopic, openBook: open } = useBooks()
+  const { visible, layout, topic, setTopic } = useBooks()
   const heroRef = useRef<HTMLElement>(null)
   const sizerRef = useRef<HTMLDivElement>(null)
   const wakeRef = useRef<() => void>(() => {})
@@ -47,7 +49,7 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
   const slotRefs = useRef<Array<HTMLElement | null>>([])
   const bookRefs = useRef<Array<HTMLElement | null>>([])
   const shadowRefs = useRef<Array<HTMLElement | null>>([])
-  const inputsRef = useRef<ShelfLiveInputs>({ pointer: null, hovered: null, drag: null, layout: "orbit", active: null })
+  const inputsRef = useRef<ShelfLiveInputs>({ pointer: null, hovered: null, drag: null, layout: "orbit", active: null, focus: null })
   const engineRef = useRef<ShelfEngine | null>(null)
   const toastCount = useRef(0)
   const [hovered, setHovered] = useState<number | null>(null)
@@ -59,22 +61,35 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
   const counts = useMemo(() => countByTopic(books), [books])
   const effectiveLayout = reducedMotion ? "grid" : layout
 
+  const returnTarget = useCallback(
+    (index: number) => {
+      const { layout: current, active } = inputsRef.current
+      const onStage = engineRef.current?.isOnStage(index, reducedMotion ? "grid" : current, active) ?? false
+      return onStage ? bookRefs.current[index] : null
+    },
+    [reducedMotion],
+  )
+  const focus = useFocusView({ books, returnTarget })
+  const focusedBook = focus.focusIndex === null ? null : books[focus.focusIndex]
+
   useShelfLoop({ featured, reducedMotion, heroRef, sizerRef, slotRefs, bookRefs, shadowRefs, inputsRef, engineRef, wakeRef })
 
-  // Feed the filter and layout to the loop. `active` is null when nothing is filtered out.
+  // Feed the filter, layout, and focus to the loop. `active` is null when nothing is filtered out.
+  const { focusIndex, coverOpen } = focus
   useEffect(() => {
     const shown = new Set(visible.map((book) => book.slug))
     const active = shown.size === books.length ? null : books.map((book) => shown.has(book.slug))
-    inputsRef.current = { ...inputsRef.current, layout, active }
+    const focusInput = focusIndex === null ? null : { index: focusIndex, open: coverOpen }
+    inputsRef.current = { ...inputsRef.current, layout, active, focus: focusInput, hovered: focusInput ? null : inputsRef.current.hovered }
     wakeRef.current()
-  }, [visible, layout, books])
+  }, [visible, layout, books, focusIndex, coverOpen])
 
   const pick = useCallback((list: ReadonlyArray<string>) => list[toastCount.current++ % list.length], [])
   const gestures = useShelfGestures({
     heroRef,
     inputsRef,
     engineRef,
-    reducedMotion,
+    disabled: reducedMotion || focusIndex !== null,
     onThrow: () => showToast(pick(THROW_TOASTS)),
   })
 
@@ -121,8 +136,9 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
     setHovered(null)
   }
 
-  const openBook = (book: Book) => {
-    if (gestures.allowClick()) open(book.slug)
+  const openBook = (book: Book, index: number) => {
+    if (index === focusIndex) focus.toggleCover()
+    else if (gestures.allowClick()) focus.open(book.slug)
   }
 
   const hoveredBook = hovered === null ? null : books[hovered]
@@ -134,7 +150,8 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
         aria-label="Featured books"
         data-layout={effectiveLayout}
         data-dragging={gestures.dragging}
-        className="shelf-hero relative h-[100svh] min-h-[620px] overflow-hidden"
+        data-focus={focusIndex !== null}
+        className="shelf-hero relative isolate h-[100svh] min-h-[620px] overflow-hidden"
         onPointerDown={gestures.onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={gestures.onPointerUp}
@@ -159,7 +176,7 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
                 index={i}
                 eager={book.featured === true}
                 ref={(el) => { bookRefs.current[i] = el }}
-                onClick={() => openBook(book)}
+                onClick={() => openBook(book, i)}
                 onPointerEnter={() => setHover(i)}
                 onPointerLeave={() => setHover(null)}
                 onFocus={() => setHover(i)}
@@ -169,10 +186,10 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
           ))}
         </div>
 
-        <p className="pointer-events-none absolute top-20 left-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
+        <p className="shelf-corner pointer-events-none absolute top-20 left-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
           {reducedMotion ? HINT_REDUCED : effectiveLayout === "grid" ? HINT_GRID : HINT}
         </p>
-        <p className="pointer-events-none absolute top-20 right-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
+        <p className="shelf-corner pointer-events-none absolute top-20 right-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
           {counter}
         </p>
 
@@ -195,6 +212,23 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
           {!reducedMotion && <LayoutSwitch />}
         </div>
 
+        {focusedBook && (
+          <>
+            <div aria-hidden="true" className="shelf-backdrop" onClick={focus.close} />
+            <FocusPanel
+              book={focusedBook}
+              topic={topicById(focusedBook.topic)}
+              position={focus.position}
+              total={focus.total}
+              coverOpen={coverOpen}
+              onToggleCover={focus.toggleCover}
+              onPrev={focus.prev}
+              onNext={focus.next}
+              onClose={focus.close}
+            />
+          </>
+        )}
+
         <div role="status" aria-live="polite" className="shelf-toast" data-show={toast !== null}>
           {toast && <span key={toast.id}>{toast.text}</span>}
         </div>
@@ -203,7 +237,7 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
           ref={tooltipRef}
           aria-hidden="true"
           className="shelf-tooltip"
-          data-show={hoveredBook !== null && pointerInside && !reducedMotion && !gestures.dragging}
+          data-show={hoveredBook !== null && pointerInside && !reducedMotion && !gestures.dragging && focusIndex === null}
         >
           {hoveredBook && (
             <>

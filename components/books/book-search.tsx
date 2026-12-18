@@ -56,7 +56,6 @@ export function BookSearch() {
 
   const choose = (slug: string) => {
     setOpen(false)
-    inputRef.current?.blur()
     openBook(slug)
   }
 

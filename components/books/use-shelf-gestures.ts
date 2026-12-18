@@ -21,7 +21,8 @@ type GestureOptions = {
   heroRef: RefObject<HTMLElement | null>
   inputsRef: RefObject<ShelfLiveInputs>
   engineRef: RefObject<ShelfEngine | null>
-  reducedMotion: boolean
+  /** True under reduced motion or while a book is open: no drag, throw, or spin. */
+  disabled: boolean
   onThrow: () => void
 }
 
@@ -32,16 +33,16 @@ const stagePoint = (hero: HTMLElement, event: { clientX: number; clientY: number
 
 /**
  * Drag-and-throw for books, drag-to-spin on empty space, and wheel-to-spin.
- * A press that moves under 6px stays a click. Everything is off under reduced motion.
+ * A press that moves under 6px stays a click. Everything is off while `disabled`.
  */
-export function useShelfGestures({ heroRef, inputsRef, engineRef, reducedMotion, onThrow }: GestureOptions) {
+export function useShelfGestures({ heroRef, inputsRef, engineRef, disabled, onThrow }: GestureOptions) {
   const press = useRef<Press | null>(null)
   const dragEndedAt = useRef(-Infinity)
   const [dragging, setDragging] = useState(false)
 
   useEffect(() => {
     const hero = heroRef.current
-    if (!hero || reducedMotion) return
+    if (!hero || disabled) return
     const onWheel = (event: WheelEvent) => {
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1
       const delta = Math.max(-120, Math.min(120, (event.deltaY + event.deltaX) * scale))
@@ -50,7 +51,7 @@ export function useShelfGestures({ heroRef, inputsRef, engineRef, reducedMotion,
     // Passive: the page still scrolls; the ring spins along with it.
     hero.addEventListener("wheel", onWheel, { passive: true })
     return () => hero.removeEventListener("wheel", onWheel)
-  }, [heroRef, engineRef, reducedMotion])
+  }, [heroRef, engineRef, disabled])
 
   const setDrag = (drag: ShelfLiveInputs["drag"]) => {
     inputsRef.current = { ...inputsRef.current, drag, hovered: drag ? null : inputsRef.current.hovered }
@@ -58,7 +59,7 @@ export function useShelfGestures({ heroRef, inputsRef, engineRef, reducedMotion,
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     const hero = heroRef.current
-    if (!hero || reducedMotion || event.button !== 0) return
+    if (!hero || disabled || event.button !== 0) return
     const target = event.target as Element
     const { x, y } = stagePoint(hero, event)
     const book = target.closest<HTMLElement>("[data-index]")

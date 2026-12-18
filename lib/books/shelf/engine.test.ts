@@ -6,7 +6,7 @@ const H = 900
 const N = 12
 const stage = measureStage(W, H)
 
-const base: ShelfInputs = { stage, pointer: null, hovered: null, drag: null, layout: "orbit", active: null, reducedMotion: false }
+const base: ShelfInputs = { stage, pointer: null, hovered: null, drag: null, layout: "orbit", active: null, focus: null, reducedMotion: false }
 
 function run(engine: ReturnType<typeof createShelfEngine>, inputs: ShelfInputs, seconds: number) {
   let poses: ReadonlyArray<Pose> = []
@@ -346,5 +346,83 @@ describe("orbit with a filter", () => {
   it("orbits at most 12 books", () => {
     const poses = run(createShelfEngine(ALL), base, 6)
     expect(poses.filter((p) => p.o > 0.95).length).toBe(12)
+  })
+})
+
+describe("focus view", () => {
+  const ALL = 30
+  const featured = Array.from({ length: ALL }, (_, i) => i < N)
+  const inViewport = (p: Pose) => p.x > 0 && p.x < W && p.y > 0 && p.y < H
+
+  function focusOn(index: number, open = true, seconds = 3, inputs: Partial<ShelfInputs> = {}) {
+    const engine = createShelfEngine(ALL, featured)
+    run(engine, base, 5)
+    return { engine, poses: run(engine, { ...base, ...inputs, focus: { index, open } }, seconds) }
+  }
+
+  it("moves the focused book left of center, scales it up, and opens the cover", () => {
+    const p = focusOn(3).poses[3]
+    expect(p.x).toBeLessThan(0.45 * W)
+    expect(p.x).toBeGreaterThan(0.2 * W)
+    expect(Math.abs(p.y - 0.52 * H)).toBeLessThan(0.05 * H)
+    expect(p.s).toBeGreaterThan(1.2)
+    expect(p.o).toBeGreaterThan(0.95)
+    expect(p.open).toBeGreaterThan(0.95)
+  })
+
+  it("waits a beat before swinging the cover open", () => {
+    expect(focusOn(3, true, 0.2).poses[3].open).toBeLessThan(0.1)
+  })
+
+  it("keeps the cover shut when the take is closed", () => {
+    expect(focusOn(3, false).poses[3].open).toBeLessThan(0.02)
+  })
+
+  it("sends every other book out of the viewport, faded", () => {
+    const { poses } = focusOn(3)
+    poses.forEach((p, i) => {
+      if (i === 3) return
+      expect(p.o).toBeLessThan(0.02)
+      expect(inViewport(p)).toBe(false)
+    })
+  })
+
+  it("can focus a book that is not on the ring", () => {
+    const p = focusOn(20).poses[20]
+    expect(p.o).toBeGreaterThan(0.95)
+    expect(p.open).toBeGreaterThan(0.95)
+  })
+
+  it("puts the focused book at top center on phones", () => {
+    const phone = measureStage(375, 740)
+    const p = focusOn(3, true, 3, { stage: phone }).poses[3]
+    expect(p.x).toBeCloseTo(375 / 2, 0)
+    expect(p.y).toBeLessThan(0.4 * 740)
+  })
+
+  it("restarts the beat when stepping to another book", () => {
+    const { engine } = focusOn(3)
+    const next = run(engine, { ...base, focus: { index: 4, open: true } }, 0.2)
+    expect(next[4].open).toBeLessThan(0.1)
+    expect(run(engine, { ...base, focus: { index: 4, open: true } }, 3)[4].open).toBeGreaterThan(0.95)
+  })
+
+  it("returns every book to the orbit after closing", () => {
+    const { engine } = focusOn(3)
+    const back = run(engine, base, 5)
+    back.forEach((p, i) => {
+      if (i < N) expect(p.o).toBeGreaterThan(0.95)
+      else expect(p.o).toBeLessThan(0.02)
+    })
+  })
+
+  it("under reduced motion, jumps straight to the open book with no swing", () => {
+    const engine = createShelfEngine(ALL, featured)
+    const poses = engine.tick(1 / 60, { ...base, reducedMotion: true, focus: { index: 3, open: true } })
+    expect(poses[3].open).toBe(1)
+    expect(poses[3].s).toBeGreaterThan(1.2)
+    poses.forEach((p, i) => {
+      if (i !== 3) expect(p.o).toBe(0)
+    })
   })
 })
