@@ -1,9 +1,12 @@
-import { fallenPose, gridHeight, gridPoses, introPose, orbitPose, ringFor, seedOf, tiltOf, type Layout, type Pointer, type Stage } from "./layouts"
+import { fallenPose, focusPose, gridHeight, outwardPose, gridPoses, introPose, orbitPose, ringFor, seedOf, tiltOf, type Layout, type Pointer, type Stage } from "./layouts"
 import type { Ring } from "./ring"
 import { stepBody, ZERO, type Body, type Pose } from "./spring"
 
 export { bookSize, gridHeight, measureStage, type Layout, type Pointer, type Stage } from "./layouts"
 export type { Pose } from "./spring"
+
+/** The opened book, and whether its cover should be open ("My take"). */
+export type Focus = Readonly<{ index: number; open: boolean }>
 
 /** A book held by the pointer: `x`/`y` is where its center should be, in stage pixels. */
 export type Drag = Readonly<{ index: number; x: number; y: number }>
@@ -17,6 +20,8 @@ export type ShelfInputs = Readonly<{
   layout: Layout
   /** Which books pass the current topic and search filter, by index; null means all of them. */
   active: ReadonlyArray<boolean> | null
+  /** The book open in the focus view, or null. Overrides the layout while set. */
+  focus: Focus | null
   reducedMotion: boolean
 }>
 
@@ -27,6 +32,8 @@ export type ShelfEngine = {
   spin: (impulse: number) => void
   /** Deal the books into new ring slots with fresh random tilts and a hop. */
   shuffle: (random?: () => number) => void
+  /** Whether a book has a place on the stage (on the ring or in the grid) for this layout and filter. */
+  isOnStage: (index: number, layout: Layout, active: ReadonlyArray<boolean> | null) => boolean
 }
 
 const MAX_DT = 0.033
@@ -40,6 +47,7 @@ const LOOSE_FOR = 0.7 // s a thrown book flies on soft springs
 const DRAG_LIFT = 90 // px toward the viewer
 const SHUFFLE_TILT = 26 // deg, full range
 const MAX_ORBIT = 12
+const COVER_BEAT = 0.45 // s after focusing before the cover swings open
 
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value))
 
@@ -71,6 +79,8 @@ export function createShelfEngine(count: number, featured?: ReadonlyArray<boolea
   /** Ring order among the orbiting books; a shuffle randomizes it. */
   let rank: ReadonlyArray<number> = Array.from({ length: count }, (_, i) => i)
   let lastLayout: Layout | null = null
+  let focusedIndex: number | null = null
+  let focusedAt = 0
   let tiltOffsets: ReadonlyArray<number> = Array.from({ length: count }, () => 0)
   let loose: ReadonlyArray<number> = Array.from({ length: count }, () => 0)
   let held: { index: number; x: number; y: number; vx: number; vy: number } | null = null
@@ -142,9 +152,12 @@ export function createShelfEngine(count: number, featured?: ReadonlyArray<boolea
   }
 
   function tick(rawDt: number, inputs: ShelfInputs): ReadonlyArray<Pose> {
-    const { stage, pointer, hovered, drag, layout, active, reducedMotion } = inputs
+    const { stage, pointer, hovered, drag, layout, active, focus, reducedMotion } = inputs
     if (reducedMotion) {
-      const poses = staticPoses(stage, active)
+      const grid = staticPoses(stage, active)
+      const poses = focus
+        ? grid.map((p, i) => (i === focus.index ? focusPose(stage, focus.open ? 1 : 0) : { ...p, o: 0 }))
+        : grid
       bodies = poses.map((p) => ({ p, v: ZERO }))
       spinVelocity = 0
       held = null
@@ -161,6 +174,10 @@ export function createShelfEngine(count: number, featured?: ReadonlyArray<boolea
     if (released !== null) loose = loose.map((l, i) => (i === released ? LOOSE_FOR : l))
     loose = loose.map((l) => Math.max(0, l - dt))
 
+    if (focus?.index !== focusedIndex) {
+      focusedIndex = focus?.index ?? null
+      focusedAt = time
+    }
     if (lastLayout !== null && layout !== lastLayout && bodies) pendingKick = layoutKick()
     lastLayout = layout
 
@@ -178,6 +195,10 @@ export function createShelfEngine(count: number, featured?: ReadonlyArray<boolea
     const activeRing = ringOf(stage)
 
     const targetOf = (body: Body, index: number): Pose => {
+      if (focus) {
+        if (index !== focus.index) return outwardPose(stage, index, body.p)
+        return focusPose(stage, focus.open && time - focusedAt >= COVER_BEAT ? 1 : 0)
+      }
       const k = slotOf.get(index)
       if (k === undefined) return fallenPose(stage, index, body.p.x, floor)
       if (time < RELEASE_AT + k * RELEASE_STAGGER) return start
@@ -201,7 +222,7 @@ export function createShelfEngine(count: number, featured?: ReadonlyArray<boolea
 
     const next = current.map((body, index) => {
       const target = targetOf(body, index)
-      if (held && held.index === index) return heldBody(body, target, dt)
+      if (held && held.index === index && !focus) return heldBody(body, target, dt)
       return stepBody(body, target, dt, loose[index] / LOOSE_FOR)
     })
     bodies = next
@@ -218,5 +239,8 @@ export function createShelfEngine(count: number, featured?: ReadonlyArray<boolea
     pendingKick = rank.map(() => ({ y: -(250 + random() * 250), rz: (random() - 0.5) * 600, s: 1.5 }))
   }
 
-  return { tick, spin, shuffle }
+  const isOnStage = (index: number, layout: Layout, active: ReadonlyArray<boolean> | null) =>
+    membersOf(layout, active).includes(index)
+
+  return { tick, spin, shuffle, isOnStage }
 }

@@ -153,3 +153,36 @@ export function fallenPose(stage: Stage, index: number, x: number, floor: number
   const spin = seedOf(index) > 0.5 ? 1 : -1
   return { x, y: floor + stage.bookHeight, z: 0, rx: 25, ry: 0, rz: tiltOf(index) + spin * 75, s: 0.85, o: 0, open: 0 }
 }
+
+/**
+ * The opened book: left of center and large on wide screens (the panel sits to
+ * its right), top center on phones (the panel sits below). `open` is the cover
+ * amount, 0 to 1.
+ */
+export function focusPose(stage: Stage, open: number): Pose {
+  const { width: W, height: H, bookHeight: BH, narrow } = stage
+  const s = narrow ? Math.min(1.15, (0.34 * H) / BH) : Math.min(1.5, (0.55 * H) / BH)
+  const x = narrow ? W / 2 : 0.34 * W
+  const y = narrow ? 0.29 * H : 0.52 * H
+  return { x, y, z: 120, rx: 0, ry: -8 * (1 - open), rz: -2 * (1 - open), s, o: 1, open }
+}
+
+/** Where the other books go while one is open: straight out from the center, past the edge, faded. */
+export function outwardPose(stage: Stage, index: number, from: Pose): Pose {
+  const { width: W, height: H } = stage
+  const dx = from.x - W / 2
+  const dy = from.y - H / 2
+  const angle = Math.hypot(dx, dy) > 1 ? Math.atan2(dy, dx) : seedOf(index) * 2 * Math.PI
+  const reach = 0.75 * Math.hypot(W, H)
+  return {
+    x: W / 2 + Math.cos(angle) * reach,
+    y: H / 2 + Math.sin(angle) * reach,
+    z: 0,
+    rx: 0,
+    ry: 0,
+    rz: tiltOf(index) * 2,
+    s: 0.8,
+    o: 0,
+    open: 0,
+  }
+}

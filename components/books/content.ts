@@ -44,6 +44,16 @@ export type Book = {
   featured?: boolean
   /** Public path of the local cover image, or null to draw a typographic cover. */
   cover: string | null
+  /** Where "Get the book" goes (https). Optional; defaults to a Bookshop.org search. Picked per book in #46. */
+  link?: string
+}
+
+/** "Get the book" destination: the book's own link, or a Bookshop.org search (stable, not an affiliate link). */
+export function bookLink(book: Book): string {
+  if (book.link) return book.link
+  const url = new URL("https://bookshop.org/search")
+  url.searchParams.set("keywords", `${book.title} ${book.author}`)
+  return url.toString()
 }
 
 export function slugify(text: string): string {

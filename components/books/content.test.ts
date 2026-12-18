@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { books, slugify, topics } from "./content"
+import { bookLink, books, slugify, topics } from "./content"
 
 describe("slugify", () => {
   it("makes a URL-safe slug", () => {
@@ -52,5 +52,24 @@ describe("book data", () => {
 
   it("features at most 12 books for the orbit", () => {
     expect(books.filter((b) => b.featured).length).toBeLessThanOrEqual(12)
+  })
+})
+
+describe("bookLink", () => {
+  const book = books.find((b) => b.slug === "atomic-habits")!
+
+  it("falls back to a Bookshop.org search for the title and author", () => {
+    const url = new URL(bookLink(book))
+    expect(url.origin).toBe("https://bookshop.org")
+    expect(url.pathname).toBe("/search")
+    expect(url.searchParams.get("keywords")).toBe(`${book.title} ${book.author}`)
+  })
+
+  it("prefers a book's own link when it has one", () => {
+    expect(bookLink({ ...book, link: "https://example.com/atomic" })).toBe("https://example.com/atomic")
+  })
+
+  it("only stores https links", () => {
+    for (const b of books) if (b.link) expect(b.link.startsWith("https://")).toBe(true)
   })
 })

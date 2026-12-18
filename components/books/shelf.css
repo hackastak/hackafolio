@@ -329,6 +329,62 @@
   transform: none;
 }
 
+/* Focus view (#44): the rest of the hero fades out; a backdrop catches clicks; the panel sits beside the book. */
+.shelf-hero[data-focus="true"] .shelf-copy,
+.shelf-hero[data-focus="true"] .shelf-controls,
+.shelf-hero[data-focus="true"] .shelf-corner {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0s 0.3s;
+}
+.shelf-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  background: radial-gradient(ellipse at 34% 52%, transparent 30%, rgba(26, 27, 38, 0.6) 80%);
+  animation: shelf-fade 0.4s ease-out;
+}
+.shelf-panel {
+  position: absolute;
+  top: calc(var(--H) * 0.52);
+  right: max(4vw, 1.5rem);
+  z-index: 3000;
+  width: min(460px, 44vw);
+  max-height: calc(var(--H) - 7rem);
+  overflow-y: auto;
+  padding: 1.75rem;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--topic);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px);
+  transform: translateY(-50%);
+  animation: shelf-panel-in 0.5s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (max-width: 759px) {
+  .shelf-panel {
+    top: calc(var(--H) * 0.5);
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+    max-height: calc(var(--H) * 0.5 - 1rem);
+    transform: none;
+    animation-name: shelf-fade;
+  }
+}
+@keyframes shelf-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes shelf-panel-in {
+  from {
+    opacity: 0;
+    transform: translate(24px, -50%);
+  }
+}
+
 .shelf-empty {
   top: calc(var(--H) * 0.62);
 }
@@ -341,6 +397,10 @@
 @media (prefers-reduced-motion: reduce) {
   .mini-book {
     display: none;
+  }
+  .shelf-panel,
+  .shelf-backdrop {
+    animation: none;
   }
   .shelf-hero,
   .shelf-copy,
