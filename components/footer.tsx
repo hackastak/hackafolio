@@ -85,6 +85,12 @@ export function Footer() {
               See AI Coaching
             </Link>
           </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Looking for something to read?{" "}
+            <Link href="/books" className="text-primary underline-offset-4 hover:underline">
+              Browse my bookshelf
+            </Link>
+          </p>
         </div>
 
         {/* Bottom Section */}
