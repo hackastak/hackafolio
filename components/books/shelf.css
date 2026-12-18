@@ -1,0 +1,249 @@
+/* ──────────────────────────────────────────────────────────────
+   /books 3D shelf (issue #41). The shelf engine owns all motion; these
+   rules only describe the static geometry of a CSS 3D hardcover.
+   JS sets --bw/--bh/--d in px on the hero and writes each book's
+   transform, opacity, --open, and --gx every frame.
+   ────────────────────────────────────────────────────────────── */
+.shelf-hero {
+  --bw: clamp(130px, 12.8vw, 230px);
+  --bh: calc(var(--bw) * 1.327);
+  --d: calc(var(--bw) * 0.085);
+  --page: #f4efe3;
+  --page-edge: #d8d0bf;
+}
+@media (max-width: 759px) {
+  .shelf-hero { --bw: min(30vw, 140px); }
+}
+
+.shelf-dots {
+  background-image: radial-gradient(rgba(192, 202, 245, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at 50% 55%, black 35%, transparent 80%);
+}
+
+.shelf-stage {
+  touch-action: pan-y;
+}
+
+/* Flat, full-stage wrapper per book. It carries opacity and z-index (set by JS)
+   plus the perspective, so the preserve-3d book inside is never flattened. */
+.shelf-slot {
+  position: absolute;
+  inset: 0;
+  perspective: 1900px;
+  opacity: 0;
+  pointer-events: none;
+}
+.shelf-slot .shelf-book {
+  pointer-events: auto;
+}
+
+.shelf-book {
+  --spine: color-mix(in srgb, var(--topic) 72%, #000);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: var(--bw);
+  height: var(--bh);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+.shelf-book:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 8px;
+}
+
+.shelf-b3d,
+.shelf-face,
+.shelf-cover,
+.shelf-inside {
+  position: absolute;
+  display: block;
+}
+.shelf-b3d {
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* Front board: hinged on the left, swings open with --open (0 to 1). */
+.shelf-front {
+  inset: 0;
+  transform-origin: left center;
+  transform: translateZ(calc(var(--d) / 2)) rotateY(calc(var(--open, 0) * -158deg));
+  transform-style: preserve-3d;
+}
+.shelf-cover,
+.shelf-inside {
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px 5px 5px 2px;
+  backface-visibility: hidden;
+}
+.shelf-cover {
+  background: var(--topic);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.shelf-cover img {
+  object-fit: cover;
+}
+.shelf-inside {
+  transform: rotateY(180deg);
+  background: color-mix(in srgb, var(--topic) 55%, #1a1b26);
+}
+.shelf-hinge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3.2%;
+  width: 1.6%;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.22), rgba(0, 0, 0, 0.12));
+}
+.shelf-sheen {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.4) 50%, transparent 62%);
+  mix-blend-mode: soft-light;
+  transform: translateX(var(--gx, 0%));
+}
+.shelf-drawn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14% 12% 12% 16%;
+  color: #1a1b26;
+  text-align: left;
+}
+.shelf-drawn strong {
+  font-size: calc(var(--bw) * 0.1);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.shelf-drawn small {
+  font-family: var(--font-mono);
+  font-size: calc(var(--bw) * 0.055);
+}
+
+/* First page, revealed when the cover opens. */
+.shelf-page1 {
+  inset: 2px 2px 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  padding: 10% 11%;
+  overflow: hidden;
+  border-radius: 0 4px 4px 0;
+  background: var(--page);
+  box-shadow: inset 12px 0 16px -12px rgba(0, 0, 0, 0.4);
+  color: #1a1b26;
+  font-size: calc(var(--bw) * 0.056);
+  line-height: 1.35;
+  text-align: left;
+  transform: translateZ(calc(var(--d) / 2 - 1.5px));
+}
+.shelf-page1 .kicker {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--topic) 60%, #1a1b26);
+}
+.shelf-page1 .title {
+  font-size: 1.45em;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.shelf-page1 .by {
+  margin-top: auto;
+  opacity: 0.7;
+}
+
+.shelf-back {
+  inset: 0;
+  border-radius: 5px 2px 2px 5px;
+  background: var(--spine);
+  transform: translateZ(calc(var(--d) / -2)) rotateY(180deg);
+}
+.shelf-spine {
+  top: 0;
+  left: calc(50% - var(--d) / 2);
+  width: var(--d);
+  height: 100%;
+  background: linear-gradient(90deg, var(--spine), color-mix(in srgb, var(--spine) 70%, #fff) 45%, var(--spine));
+  transform: rotateY(-90deg) translateZ(calc(var(--bw) / 2));
+}
+.shelf-fore {
+  top: 2px;
+  left: calc(50% - var(--d) / 2);
+  width: var(--d);
+  height: calc(100% - 4px);
+  background: repeating-linear-gradient(90deg, var(--page) 0 1px, var(--page-edge) 1px 2px);
+  transform: rotateY(90deg) translateZ(calc(var(--bw) / 2 - 2px));
+}
+.shelf-top,
+.shelf-bottom {
+  top: calc(50% - var(--d) / 2);
+  left: 0;
+  width: calc(100% - 2px);
+  height: var(--d);
+  background: repeating-linear-gradient(0deg, var(--page) 0 1px, var(--page-edge) 1px 2px);
+}
+.shelf-top {
+  transform: rotateX(90deg) translateZ(calc(var(--bh) / 2 - 1px));
+}
+.shelf-bottom {
+  transform: rotateX(-90deg) translateZ(calc(var(--bh) / 2 - 1px));
+}
+
+.shelf-shadow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--bw) * 0.9);
+  height: calc(var(--bw) * 0.16);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  filter: blur(16px);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.shelf-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 12px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.shelf-tooltip[data-show="true"] {
+  opacity: 1;
+}
+
+.shelf-copy {
+  transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.shelf-hero[data-layout="grid"] .shelf-copy {
+  transform: translateY(-21vh) scale(0.56);
+}
+/* Before JS knows the preference, CSS applies the reduced-motion layout directly. */
+@media (prefers-reduced-motion: reduce) {
+  .shelf-copy {
+    transition: none;
+    transform: translateY(-21vh) scale(0.56);
+  }
+}

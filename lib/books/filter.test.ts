@@ -8,6 +8,7 @@ const book = (overrides: Partial<Book>): Book => ({
   author: "Anon",
   topic: "engineering",
   blurb: "A book.",
+  cover: null,
   ...overrides,
 })
 

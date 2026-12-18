@@ -9,7 +9,9 @@ type BookCardProps = {
 export function BookCard({ book, topic }: BookCardProps) {
   return (
     <article
-      className="relative flex h-full flex-col overflow-hidden rounded-md rounded-l-sm border border-border bg-card py-5 pr-5 pl-7"
+      id={`card-${book.slug}`}
+      tabIndex={-1}
+      className="relative scroll-mt-24 flex h-full flex-col overflow-hidden rounded-md rounded-l-sm border border-border bg-card py-5 pr-5 pl-7"
       aria-labelledby={`book-${book.slug}`}
     >
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-2" style={{ backgroundColor: topic.color }} />
