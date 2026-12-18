@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, type RefObject } from "react"
-import { createShelfEngine, measureStage, type Pose, type ShelfInputs, type Stage } from "@/lib/books/shelf/engine"
+import { createShelfEngine, measureStage, type Pose, type ShelfEngine, type ShelfInputs, type Stage } from "@/lib/books/shelf/engine"
 
 export type ShelfLiveInputs = Omit<ShelfInputs, "stage" | "reducedMotion">
 
@@ -15,6 +15,8 @@ type ShelfLoopOptions = {
   shadowRefs: RefObject<Array<HTMLElement | null>>
   /** Read every frame; update it from event handlers, never through React state. */
   inputsRef: RefObject<ShelfLiveInputs>
+  /** Set to the live engine so gestures can spin and shuffle it; null while unmounted. */
+  engineRef: RefObject<ShelfEngine | null>
 }
 
 function paintSlot(el: HTMLElement, p: Pose) {
@@ -45,12 +47,13 @@ function paintShadow(el: HTMLElement, p: Pose, stage: Stage) {
  * hero is off screen. Under reduced motion it paints once (and on resize)
  * instead of looping.
  */
-export function useShelfLoop({ count, reducedMotion, heroRef, slotRefs, bookRefs, shadowRefs, inputsRef }: ShelfLoopOptions) {
+export function useShelfLoop({ count, reducedMotion, heroRef, slotRefs, bookRefs, shadowRefs, inputsRef, engineRef }: ShelfLoopOptions) {
   useEffect(() => {
     const hero = heroRef.current
     if (!hero) return
 
     const engine = createShelfEngine(count)
+    engineRef.current = engine
     let stage = measureStage(hero.clientWidth, hero.clientHeight)
     let raf = 0
     let last = 0
@@ -101,8 +104,9 @@ export function useShelfLoop({ count, reducedMotion, heroRef, slotRefs, bookRefs
 
     return () => {
       stop()
+      engineRef.current = null
       resize.disconnect()
       visibility.disconnect()
     }
-  }, [count, reducedMotion, heroRef, slotRefs, bookRefs, shadowRefs, inputsRef])
+  }, [count, reducedMotion, heroRef, slotRefs, bookRefs, shadowRefs, inputsRef, engineRef])
 }

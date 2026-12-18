@@ -48,6 +48,10 @@ type OrbitContext = Readonly<{
   stage: Stage
   ring: Ring
   index: number
+  /** Ring slot this book sits in; differs from `index` after a shuffle. */
+  slot: number
+  /** Extra tilt (deg) on top of the base tilt, set by a shuffle. */
+  tiltOffset: number
   count: number
   phase: number
   time: number
@@ -56,10 +60,10 @@ type OrbitContext = Readonly<{
 }>
 
 /** Target pose for one book in the orbit: ring slot plus clearance, parallax, bob, tilt, repel, and hover. */
-export function orbitPose({ stage, ring, index, count, phase, time, pointer, hovered }: OrbitContext): Pose {
+export function orbitPose({ stage, ring, index, slot, tiltOffset, count, phase, time, pointer, hovered }: OrbitContext): Pose {
   const { width: W, height: H, bookWidth: BW, bookHeight: BH } = stage
   const seed = seedOf(index)
-  const home = ring.pointAt(phase / (2 * Math.PI) + index / count)
+  const home = ring.pointAt(phase / (2 * Math.PI) + slot / count)
   let { x, y } = home
   let s = 1
 
@@ -90,7 +94,7 @@ export function orbitPose({ stage, ring, index, count, phase, time, pointer, hov
     }
   }
 
-  const rz = tiltOf(index) + Math.sin(time * 0.5 + index * 1.3) * 2
+  const rz = tiltOf(index) + tiltOffset + Math.sin(time * 0.5 + index * 1.3) * 2
   return {
     x,
     y,

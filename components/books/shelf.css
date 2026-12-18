@@ -50,8 +50,13 @@
   border: 0;
   background: none;
   cursor: pointer;
+  touch-action: none;
   transform-style: preserve-3d;
   will-change: transform, opacity;
+}
+.shelf-hero[data-dragging="true"],
+.shelf-hero[data-dragging="true"] .shelf-book {
+  cursor: grabbing;
 }
 .shelf-book:focus-visible {
   outline: 2px solid var(--ring);
@@ -234,6 +239,74 @@
   opacity: 1;
 }
 
+/* Throw and shuffle toasts (#42). */
+.shelf-toast {
+  position: absolute;
+  bottom: 64px;
+  left: 50%;
+  z-index: 40;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 12px);
+  transition: opacity 0.2s, transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.shelf-toast[data-show="true"] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Inline mini book in the headline: flips through covers, shuffles on press. */
+.mini-book {
+  position: relative;
+  display: inline-block;
+  width: 0.62em;
+  height: 0.82em;
+  margin: 0 0.12em;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  vertical-align: -0.08em;
+  cursor: pointer;
+  perspective: 300px;
+  transition: transform 0.2s;
+}
+.mini-book:hover {
+  transform: rotate(-6deg) scale(1.06);
+}
+.mini-book:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+.mini-book-cover {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px 4px 4px 2px;
+  background: var(--topic);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 3px 0 0 rgba(0, 0, 0, 0.25);
+  transform-origin: left center;
+  animation: mini-flip 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.mini-book-cover img {
+  object-fit: cover;
+}
+@keyframes mini-flip {
+  from {
+    transform: rotateY(-100deg);
+  }
+  to {
+    transform: rotateY(0deg);
+  }
+}
+
 .shelf-copy {
   transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -242,6 +315,9 @@
 }
 /* Before JS knows the preference, CSS applies the reduced-motion layout directly. */
 @media (prefers-reduced-motion: reduce) {
+  .mini-book {
+    display: none;
+  }
   .shelf-copy {
     transition: none;
     transform: translateY(-21vh) scale(0.56);
