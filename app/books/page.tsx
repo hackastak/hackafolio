@@ -2,11 +2,13 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { BookBrowser } from "@/components/books/book-browser"
 import { BooksHeader } from "@/components/books/books-header"
+import { MiniBook } from "@/components/books/mini-book"
 import { ShelfHero } from "@/components/books/shelf-hero"
 import { HEADLINE, PAGE_NAME, SUBHEAD, books, topics } from "@/components/books/content"
 
 const URL = "https://hackastak.com/books"
 const featured = books.filter((book) => book.featured)
+const [HEADLINE_FIRST, ...HEADLINE_REST] = HEADLINE.split(" ")
 const DESCRIPTION = `${books.length} books Hunter Wiginton has read and recommends, for engineers, leaders, designers, product people, and anyone who wants a good story.`
 
 export const metadata: Metadata = {
@@ -58,10 +60,10 @@ export default function BooksPage() {
       />
       <BooksHeader />
       <main className="min-h-screen bg-background">
-        <ShelfHero books={featured} hint={`${books.length} books · ${topics.length} topics · hover to peek · click to find it below`}>
+        <ShelfHero books={featured} counter={`${books.length} books · ${topics.length} topics`}>
           <p className="font-mono text-sm text-accent">&gt; ls ~/books --featured</p>
           <h1 className="mt-4 max-w-3xl text-[clamp(2.25rem,5.6vw,5.25rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-foreground">
-            {HEADLINE}
+            {HEADLINE_FIRST} <MiniBook /> {HEADLINE_REST.join(" ")}
           </h1>
           <p className="mt-5 max-w-xl text-base text-muted-foreground md:text-lg">{SUBHEAD}</p>
           <a

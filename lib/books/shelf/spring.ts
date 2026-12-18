@@ -12,14 +12,20 @@ const SUBSTEPS = 4
 
 export const ZERO: Pose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, s: 0, o: 0, open: 0 }
 
-/** Advance one body toward its target with damped springs (semi-implicit Euler, 4 substeps). */
-export function stepBody(body: Body, target: Pose, dt: number): Body {
+/**
+ * Advance one body toward its target with damped springs (semi-implicit Euler,
+ * 4 substeps). `looseness` (0 to 1) softens the springs, keeping the damping
+ * ratio, so a thrown book can fly before it is pulled home.
+ */
+export function stepBody(body: Body, target: Pose, dt: number, looseness = 0): Body {
+  const k = 1 - 0.88 * Math.min(1, Math.max(0, looseness))
+  const c = Math.sqrt(k)
   const h = dt / SUBSTEPS
   const p: Record<Axis, number> = { ...body.p }
   const v: Record<Axis, number> = { ...body.v }
   for (let step = 0; step < SUBSTEPS; step++) {
     for (const axis of AXES) {
-      const accel = STIFFNESS[axis] * (target[axis] - p[axis]) - DAMPING[axis] * v[axis]
+      const accel = k * STIFFNESS[axis] * (target[axis] - p[axis]) - c * DAMPING[axis] * v[axis]
       v[axis] += accel * h
       p[axis] += v[axis] * h
     }

@@ -5,6 +5,8 @@ import type { Book, Topic } from "./content"
 type Book3DProps = {
   book: Book
   topic: Topic
+  /** Position in the shelf; lets the stage map a pointer press back to its book. */
+  index: number
   /** Load the cover eagerly (first few books only, so they don't compete with LCP). */
   eager?: boolean
   ref?: Ref<HTMLButtonElement>
@@ -20,12 +22,13 @@ type Book3DProps = {
  * page, back, spine, and page edges. Purely presentational: the shelf stage
  * writes its transform and `--open` every frame (opacity lives on its slot).
  */
-export function Book3D({ book, topic, eager = false, ref, ...handlers }: Book3DProps) {
+export function Book3D({ book, topic, index, eager = false, ref, ...handlers }: Book3DProps) {
   return (
     <button
       ref={ref}
       type="button"
       className="shelf-book"
+      data-index={index}
       aria-label={`${book.title} by ${book.author}`}
       style={{ "--topic": topic.color } as CSSProperties}
       {...handlers}

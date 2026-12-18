@@ -6,7 +6,7 @@ const H = 900
 const N = 12
 const stage = measureStage(W, H)
 
-const base: ShelfInputs = { stage, pointer: null, hovered: null, reducedMotion: false }
+const base: ShelfInputs = { stage, pointer: null, hovered: null, drag: null, reducedMotion: false }
 
 function run(engine: ReturnType<typeof createShelfEngine>, inputs: ShelfInputs, seconds: number) {
   let poses: ReadonlyArray<Pose> = []
@@ -125,5 +125,133 @@ describe("reduced motion", () => {
     const phone = measureStage(375, 740)
     const poses = createShelfEngine(N).tick(1 / 60, { ...base, stage: phone, reducedMotion: true })
     expect(new Set(poses.map((p) => Math.round(p.x))).size).toBe(3)
+  })
+})
+
+const dist = (a: Pose, b: Pose) => Math.hypot(a.x - b.x, a.y - b.y)
+
+describe("drag and throw", () => {
+  /** Settle, then drag book `i` rightward at `speed` px/frame for 12 frames. Returns the engine and the last drag point. */
+  function dragRight(i: number, speed: number) {
+    const engine = createShelfEngine(N)
+    const home = run(engine, base, 5)[i]
+    let x = home.x
+    let poses: ReadonlyArray<Pose> = []
+    for (let f = 0; f < 12; f++) {
+      x += speed
+      poses = engine.tick(1 / 60, { ...base, drag: { index: i, x, y: home.y } })
+    }
+    return { engine, x, y: home.y, poses }
+  }
+
+  it("pins the dragged book under the pointer and lifts it", () => {
+    const { x, y, poses } = dragRight(2, 10)
+    expect(poses[2].x).toBeCloseTo(x, 0)
+    expect(poses[2].y).toBeCloseTo(y, 0)
+    expect(poses[2].z).toBeGreaterThan(40)
+  })
+
+  it("tilts the dragged book with its velocity", () => {
+    const right = dragRight(2, 25).poses[2]
+    const control = settled({}, 5 + 12 / 60)[2]
+    expect(right.rz - control.rz).toBeGreaterThan(8)
+  })
+
+  it("carries the release velocity, then springs back home", () => {
+    const { engine, x } = dragRight(2, 30)
+    const flying = run(engine, base, 0.1)[2]
+    expect(flying.x).toBeGreaterThan(x + 40)
+
+    const control = createShelfEngine(N)
+    run(control, base, 5 + 12 / 60 + 0.1)
+    const home = run(control, base, 4)[2]
+    const back = run(engine, base, 4)[2]
+    expect(dist(back, home)).toBeLessThan(2)
+    expect(back.z).toBeCloseTo(0, 0)
+  })
+
+  it("leaves the other books alone", () => {
+    const { poses } = dragRight(2, 30)
+    const control = settled({}, 5 + 12 / 60)
+    poses.forEach((p, i) => {
+      if (i !== 2) expect(dist(p, control[i])).toBeLessThan(1)
+    })
+  })
+})
+
+describe("spin", () => {
+  const motion = (a: ReadonlyArray<Pose>, b: ReadonlyArray<Pose>) => Math.max(...a.map((p, i) => dist(p, b[i])))
+
+  it("advances the ring phase, and the extra spin decays back to the drift", () => {
+    const engine = createShelfEngine(N)
+    const control = createShelfEngine(N)
+    run(engine, base, 5)
+    run(control, base, 5)
+
+    engine.spin(3)
+    const fastA = run(engine, base, 0.5)
+    const fastB = run(engine, base, 0.5)
+    const fast = motion(fastA, fastB)
+
+    run(engine, base, 6)
+    const slowA = run(engine, base, 0.5)
+    const slowB = run(engine, base, 0.5)
+    const slow = motion(slowA, slowB)
+
+    run(control, base, 7)
+    const driftA = run(control, base, 0.5)
+    const driftB = run(control, base, 0.5)
+    const drift = motion(driftA, driftB)
+
+    expect(fast).toBeGreaterThan(3 * slow)
+    expect(Math.abs(slow - drift)).toBeLessThan(0.25 * drift)
+  })
+
+  it("spins backward for a negative impulse", () => {
+    const forward = createShelfEngine(N)
+    const backward = createShelfEngine(N)
+    run(forward, base, 5)
+    run(backward, base, 5)
+    forward.spin(4)
+    backward.spin(-4)
+    const f = run(forward, base, 2)
+    const b = run(backward, base, 2)
+    expect(motion(f, b)).toBeGreaterThan(50)
+  })
+
+  it("is ignored under reduced motion", () => {
+    const engine = createShelfEngine(N)
+    const first = engine.tick(1 / 60, { ...base, reducedMotion: true })
+    engine.spin(5)
+    expect(run(engine, { ...base, reducedMotion: true }, 1)).toEqual(first)
+  })
+})
+
+describe("shuffle", () => {
+  it("reorders the books on the ring and changes their tilts", () => {
+    const control = createShelfEngine(N)
+    const engine = createShelfEngine(N)
+    run(control, base, 5)
+    run(engine, base, 5)
+    let seed = 1
+    engine.shuffle(() => ((seed = (seed * 16807) % 2147483647) / 2147483647))
+    const shuffled = run(engine, base, 5)
+    const plain = run(control, base, 5)
+
+    const moved = shuffled.filter((p, i) => dist(p, plain[i]) > 20)
+    expect(moved.length).toBeGreaterThan(N / 2)
+    expect(shuffled.some((p, i) => Math.abs(p.rz - plain[i].rz) > 4)).toBe(true)
+
+    // Still one book per slot: every shuffled book sits near some unshuffled slot.
+    for (const p of shuffled) expect(Math.min(...plain.map((q) => dist(p, q)))).toBeLessThan(60)
+  })
+})
+
+describe("reduced motion and drag", () => {
+  it("ignores drags", () => {
+    const engine = createShelfEngine(N)
+    const first = engine.tick(1 / 60, { ...base, reducedMotion: true })
+    const later = run(engine, { ...base, reducedMotion: true, drag: { index: 0, x: 10, y: 10 } }, 1)
+    expect(later).toEqual(first)
   })
 })
