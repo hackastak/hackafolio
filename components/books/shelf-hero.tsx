@@ -3,15 +3,20 @@
 import "./shelf.css"
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react"
 import type { ShelfEngine } from "@/lib/books/shelf/engine"
+import { countByTopic } from "@/lib/books/filter"
 import { Book3D } from "./book-3d"
-import { topicById, type Book } from "./content"
+import { useBooks } from "./books-state"
+import { topicById, topics, type Book } from "./content"
+import { LayoutSwitch } from "./layout-switch"
 import { ShelfContext, type ShelfControls } from "./shelf-context"
+import { TopicChips } from "./topic-chips"
 import { useReducedMotion } from "./use-reduced-motion"
 import { useShelfGestures } from "./use-shelf-gestures"
 import { useShelfLoop, type ShelfLiveInputs } from "./use-shelf-loop"
 import { useToastMessage } from "./use-toast-message"
 
 type ShelfHeroProps = {
+  /** Every book; those marked `featured` get first claim on the orbit. */
   books: ReadonlyArray<Book>
   /** Server-rendered headline copy, centered inside the orbit. */
   children: ReactNode
@@ -22,29 +27,47 @@ type ShelfHeroProps = {
 const THROW_TOASTS = ["Nice throw.", "Whoosh.", "That one flew.", "Easy, it's a hardcover.", "Boomerang book."]
 const SHUFFLE_TOASTS = ["Shuffled.", "Fresh order.", "Shelf remixed.", "New lineup."]
 const HINT = "Drag to throw · Scroll to spin · Click to open"
+const HINT_GRID = "Drag to throw · Click to open"
 const HINT_REDUCED = "Click a book to find it below"
 
 /**
  * Full-viewport hero: featured books orbit the headline as CSS 3D hardcovers.
  * Books can be dragged and thrown; scrolling or dragging empty space spins the
- * ring. Clicking a book scrolls to its card in the list below (the focus view
- * replaces this in #44).
+ * ring. The Orbit/Grid switch morphs the stage into a grid of every book, and
+ * the topic chips and header search filter it. Clicking a book scrolls to its
+ * card in the list below (the focus view replaces this in #44).
  */
 export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
   const reducedMotion = useReducedMotion()
+  const { visible, layout, topic, setTopic, openBook: open } = useBooks()
   const heroRef = useRef<HTMLElement>(null)
+  const sizerRef = useRef<HTMLDivElement>(null)
+  const wakeRef = useRef<() => void>(() => {})
   const tooltipRef = useRef<HTMLDivElement>(null)
   const slotRefs = useRef<Array<HTMLElement | null>>([])
   const bookRefs = useRef<Array<HTMLElement | null>>([])
   const shadowRefs = useRef<Array<HTMLElement | null>>([])
-  const inputsRef = useRef<ShelfLiveInputs>({ pointer: null, hovered: null, drag: null })
+  const inputsRef = useRef<ShelfLiveInputs>({ pointer: null, hovered: null, drag: null, layout: "orbit", active: null })
   const engineRef = useRef<ShelfEngine | null>(null)
   const toastCount = useRef(0)
   const [hovered, setHovered] = useState<number | null>(null)
   const [pointerInside, setPointerInside] = useState(false)
   const [toast, showToast] = useToastMessage()
 
-  useShelfLoop({ count: books.length, reducedMotion, heroRef, slotRefs, bookRefs, shadowRefs, inputsRef, engineRef })
+  const featured = useMemo(() => books.map((book) => book.featured === true), [books])
+  const featuredBooks = useMemo(() => books.filter((book) => book.featured), [books])
+  const counts = useMemo(() => countByTopic(books), [books])
+  const effectiveLayout = reducedMotion ? "grid" : layout
+
+  useShelfLoop({ featured, reducedMotion, heroRef, sizerRef, slotRefs, bookRefs, shadowRefs, inputsRef, engineRef, wakeRef })
+
+  // Feed the filter and layout to the loop. `active` is null when nothing is filtered out.
+  useEffect(() => {
+    const shown = new Set(visible.map((book) => book.slug))
+    const active = shown.size === books.length ? null : books.map((book) => shown.has(book.slug))
+    inputsRef.current = { ...inputsRef.current, layout, active }
+    wakeRef.current()
+  }, [visible, layout, books])
 
   const pick = useCallback((list: ReadonlyArray<string>) => list[toastCount.current++ % list.length], [])
   const gestures = useShelfGestures({
@@ -61,7 +84,10 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
     showToast(pick(SHUFFLE_TOASTS))
   }, [reducedMotion, showToast, pick])
 
-  const controls = useMemo<ShelfControls>(() => ({ books, reducedMotion, shuffle }), [books, reducedMotion, shuffle])
+  const controls = useMemo<ShelfControls>(
+    () => ({ books: featuredBooks, reducedMotion, shuffle }),
+    [featuredBooks, reducedMotion, shuffle],
+  )
 
   // A scroll under a still cursor would leave a stale pointer; drop it until the next move.
   useEffect(() => {
@@ -96,11 +122,7 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
   }
 
   const openBook = (book: Book) => {
-    if (!gestures.allowClick()) return
-    const card = document.getElementById(`card-${book.slug}`)
-    const target = card ?? document.getElementById("all-books")
-    target?.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" })
-    card?.focus({ preventScroll: true })
+    if (gestures.allowClick()) open(book.slug)
   }
 
   const hoveredBook = hovered === null ? null : books[hovered]
@@ -110,7 +132,7 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
       <section
         ref={heroRef}
         aria-label="Featured books"
-        data-layout={reducedMotion ? "grid" : "orbit"}
+        data-layout={effectiveLayout}
         data-dragging={gestures.dragging}
         className="shelf-hero relative h-[100svh] min-h-[620px] overflow-hidden"
         onPointerDown={gestures.onPointerDown}
@@ -120,9 +142,10 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
         onPointerLeave={onPointerLeave}
       >
         <div aria-hidden="true" className="shelf-dots absolute inset-0" />
+        <div ref={sizerRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[100svh] min-h-[620px]" />
 
         {/* Copy comes first in the DOM so its CTA is the first tab stop; z-10 keeps it above the books. */}
-        <div className="shelf-copy pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center">
+        <div className="shelf-copy pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col items-center justify-center px-6 text-center">
           {children}
         </div>
 
@@ -134,7 +157,7 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
                 book={book}
                 topic={topicById(book.topic)}
                 index={i}
-                eager={i < 6}
+                eager={book.featured === true}
                 ref={(el) => { bookRefs.current[i] = el }}
                 onClick={() => openBook(book)}
                 onPointerEnter={() => setHover(i)}
@@ -146,12 +169,31 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
           ))}
         </div>
 
-        <p className="pointer-events-none absolute bottom-6 left-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
-          {reducedMotion ? HINT_REDUCED : HINT}
+        <p className="pointer-events-none absolute top-20 left-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
+          {reducedMotion ? HINT_REDUCED : effectiveLayout === "grid" ? HINT_GRID : HINT}
         </p>
-        <p className="pointer-events-none absolute right-6 bottom-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
+        <p className="pointer-events-none absolute top-20 right-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
           {counter}
         </p>
+
+        {visible.length === 0 && (
+          <p role="status" className="shelf-empty absolute inset-x-0 z-10 px-6 text-center text-muted-foreground">
+            No books match. Try another topic or search.
+          </p>
+        )}
+
+        <div className="shelf-controls absolute inset-x-0 z-20 flex flex-col items-center gap-3 px-4">
+          <TopicChips
+            topics={topics}
+            counts={counts}
+            total={books.length}
+            selected={topic}
+            onSelect={setTopic}
+            label="Filter the shelf by topic"
+            className="max-w-5xl justify-center rounded-3xl bg-background/70 p-2 backdrop-blur"
+          />
+          {!reducedMotion && <LayoutSwitch />}
+        </div>
 
         <div role="status" aria-live="polite" className="shelf-toast" data-show={toast !== null}>
           {toast && <span key={toast.id}>{toast.text}</span>}

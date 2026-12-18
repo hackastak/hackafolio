@@ -1,8 +1,8 @@
-import { gridPoses, introPose, orbitPose, ringFor, tiltOf, type Pointer, type Stage } from "./layouts"
+import { fallenPose, gridHeight, gridPoses, introPose, orbitPose, ringFor, seedOf, tiltOf, type Layout, type Pointer, type Stage } from "./layouts"
 import type { Ring } from "./ring"
 import { stepBody, ZERO, type Body, type Pose } from "./spring"
 
-export { bookSize, measureStage, type Pointer, type Stage } from "./layouts"
+export { bookSize, gridHeight, measureStage, type Layout, type Pointer, type Stage } from "./layouts"
 export type { Pose } from "./spring"
 
 /** A book held by the pointer: `x`/`y` is where its center should be, in stage pixels. */
@@ -14,6 +14,9 @@ export type ShelfInputs = Readonly<{
   pointer: Pointer | null
   hovered: number | null
   drag: Drag | null
+  layout: Layout
+  /** Which books pass the current topic and search filter, by index; null means all of them. */
+  active: ReadonlyArray<boolean> | null
   reducedMotion: boolean
 }>
 
@@ -36,6 +39,7 @@ const MAX_THROW = 3200 // px/s
 const LOOSE_FOR = 0.7 // s a thrown book flies on soft springs
 const DRAG_LIFT = 90 // px toward the viewer
 const SHUFFLE_TILT = 26 // deg, full range
+const MAX_ORBIT = 12
 
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value))
 
@@ -53,15 +57,20 @@ function deal(count: number, random: () => number): number[] {
 /**
  * All shelf motion lives here, framework-free. The renderer calls `tick` once
  * per animation frame and writes the poses to the DOM.
+ *
+ * `featured` marks the books that get first claim on the orbit's 12 places
+ * (default: all). The grid shows every active book.
  */
-export function createShelfEngine(count: number): ShelfEngine {
+export function createShelfEngine(count: number, featured?: ReadonlyArray<boolean>): ShelfEngine {
   let time = 0
   let phase = 0
   let spinVelocity = 0
   let bodies: ReadonlyArray<Body> | null = null
   let ring: Ring | null = null
   let ringStage: Stage | null = null
-  let slots: ReadonlyArray<number> = Array.from({ length: count }, (_, i) => i)
+  /** Ring order among the orbiting books; a shuffle randomizes it. */
+  let rank: ReadonlyArray<number> = Array.from({ length: count }, (_, i) => i)
+  let lastLayout: Layout | null = null
   let tiltOffsets: ReadonlyArray<number> = Array.from({ length: count }, () => 0)
   let loose: ReadonlyArray<number> = Array.from({ length: count }, () => 0)
   let held: { index: number; x: number; y: number; vx: number; vy: number } | null = null
@@ -104,12 +113,42 @@ export function createShelfEngine(count: number): ShelfEngine {
     return { p: { ...stepped.p, x: held.x, y: held.y }, v: { ...stepped.v, x: held.vx, y: held.vy } }
   }
 
-  function tick(rawDt: number, { stage, pointer, hovered, drag, reducedMotion }: ShelfInputs): ReadonlyArray<Pose> {
+  const isFeatured = (i: number) => featured?.[i] ?? true
+
+  /** Books on screen for this layout, in slot order. */
+  function membersOf(layout: Layout, active: ShelfInputs["active"]): number[] {
+    const pool = Array.from({ length: count }, (_, i) => i).filter((i) => active === null || active[i])
+    if (layout === "grid") return pool
+    const chosen = [...pool.filter(isFeatured), ...pool.filter((i) => !isFeatured(i))].slice(0, MAX_ORBIT)
+    return chosen.sort((a, b) => rank[a] - rank[b])
+  }
+
+  function staticPoses(stage: Stage, active: ShelfInputs["active"]): Pose[] {
+    const members = membersOf("grid", active)
+    const grid = gridPoses(stage, members.length)
+    const floor = gridHeight(stage, members.length)
+    const slotOf = new Map(members.map((index, k) => [index, k]))
+    return Array.from({ length: count }, (_, i) => {
+      const k = slotOf.get(i)
+      return k === undefined ? fallenPose(stage, i, stage.width / 2, floor) : grid[k]
+    })
+  }
+
+  function layoutKick(): ReadonlyArray<Partial<Pose>> {
+    return Array.from({ length: count }, (_, i) => {
+      const seed = seedOf(i + 7)
+      return { y: -(220 + seed * 320), rz: (seed - 0.5) * 520 + (i % 2 ? 90 : -90), s: 1.2 }
+    })
+  }
+
+  function tick(rawDt: number, inputs: ShelfInputs): ReadonlyArray<Pose> {
+    const { stage, pointer, hovered, drag, layout, active, reducedMotion } = inputs
     if (reducedMotion) {
-      const poses = gridPoses(stage, count)
+      const poses = staticPoses(stage, active)
       bodies = poses.map((p) => ({ p, v: ZERO }))
       spinVelocity = 0
       held = null
+      lastLayout = layout
       return poses
     }
 
@@ -122,6 +161,14 @@ export function createShelfEngine(count: number): ShelfEngine {
     if (released !== null) loose = loose.map((l, i) => (i === released ? LOOSE_FOR : l))
     loose = loose.map((l) => Math.max(0, l - dt))
 
+    if (lastLayout !== null && layout !== lastLayout && bodies) pendingKick = layoutKick()
+    lastLayout = layout
+
+    const members = membersOf(layout, active)
+    const slotOf = new Map(members.map((index, k) => [index, k]))
+    const grid = layout === "grid" ? gridPoses(stage, members.length) : null
+    const floor = layout === "grid" ? gridHeight(stage, members.length) : stage.height
+
     const start = introPose(stage)
     const kick = pendingKick
     pendingKick = null
@@ -130,22 +177,30 @@ export function createShelfEngine(count: number): ShelfEngine {
     )
     const activeRing = ringOf(stage)
 
+    const targetOf = (body: Body, index: number): Pose => {
+      const k = slotOf.get(index)
+      if (k === undefined) return fallenPose(stage, index, body.p.x, floor)
+      if (time < RELEASE_AT + k * RELEASE_STAGGER) return start
+      if (grid) {
+        const cell = grid[k]
+        return hovered === index ? { ...cell, z: 50, s: cell.s * 1.08, open: 0.06 } : cell
+      }
+      return orbitPose({
+        stage,
+        ring: activeRing,
+        index,
+        slot: k,
+        tiltOffset: tiltOffsets[index],
+        count: members.length,
+        phase,
+        time,
+        pointer,
+        hovered: hovered === index,
+      })
+    }
+
     const next = current.map((body, index) => {
-      const ready = time >= RELEASE_AT + index * RELEASE_STAGGER
-      const target = ready
-        ? orbitPose({
-            stage,
-            ring: activeRing,
-            index,
-            slot: slots[index],
-            tiltOffset: tiltOffsets[index],
-            count,
-            phase,
-            time,
-            pointer,
-            hovered: hovered === index,
-          })
-        : start
+      const target = targetOf(body, index)
       if (held && held.index === index) return heldBody(body, target, dt)
       return stepBody(body, target, dt, loose[index] / LOOSE_FOR)
     })
@@ -158,9 +213,9 @@ export function createShelfEngine(count: number): ShelfEngine {
   }
 
   function shuffle(random: () => number = Math.random) {
-    slots = deal(count, random)
-    tiltOffsets = slots.map((_, i) => (random() - 0.5) * SHUFFLE_TILT - tiltOf(i) * 0.3)
-    pendingKick = slots.map(() => ({ y: -(250 + random() * 250), rz: (random() - 0.5) * 600, s: 1.5 }))
+    rank = deal(count, random)
+    tiltOffsets = rank.map((_, i) => (random() - 0.5) * SHUFFLE_TILT - tiltOf(i) * 0.3)
+    pendingKick = rank.map(() => ({ y: -(250 + random() * 250), rz: (random() - 0.5) * 600, s: 1.5 }))
   }
 
   return { tick, spin, shuffle }

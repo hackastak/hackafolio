@@ -8,6 +8,8 @@
   --bw: clamp(130px, 12.8vw, 230px);
   --bh: calc(var(--bw) * 1.327);
   --d: calc(var(--bw) * 0.085);
+  /* First-screen height; JS sets it in px. The hero itself grows past it in grid mode. */
+  --H: max(100svh, 620px);
   --page: #f4efe3;
   --page-edge: #d8d0bf;
 }
@@ -242,7 +244,7 @@
 /* Throw and shuffle toasts (#42). */
 .shelf-toast {
   position: absolute;
-  bottom: 64px;
+  top: calc(var(--H) - 10rem);
   left: 50%;
   z-index: 40;
   padding: 8px 16px;
@@ -307,19 +309,49 @@
   }
 }
 
+/* Headline block: always the first screen, even when the hero grows for the grid. */
 .shelf-copy {
+  height: var(--H);
   transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .shelf-hero[data-layout="grid"] .shelf-copy {
-  transform: translateY(-21vh) scale(0.56);
+  transform: translateY(calc(var(--H) * -0.27)) scale(0.52);
 }
+
+/* Topic chips and layout switch (#43): bottom of the first screen in orbit, under the headline in grid. */
+.shelf-controls {
+  top: calc(var(--H) - 1.5rem);
+  transform: translateY(-100%);
+  transition: top 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.shelf-hero[data-layout="grid"] .shelf-controls {
+  top: calc(var(--H) * 0.34);
+  transform: none;
+}
+
+.shelf-empty {
+  top: calc(var(--H) * 0.62);
+}
+
+.shelf-hero {
+  transition: height 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* Before JS knows the preference, CSS applies the reduced-motion layout directly. */
 @media (prefers-reduced-motion: reduce) {
   .mini-book {
     display: none;
   }
-  .shelf-copy {
+  .shelf-hero,
+  .shelf-copy,
+  .shelf-controls {
     transition: none;
-    transform: translateY(-21vh) scale(0.56);
+  }
+  .shelf-copy {
+    transform: translateY(calc(var(--H) * -0.27)) scale(0.52);
+  }
+  .shelf-controls {
+    top: calc(var(--H) * 0.34);
+    transform: none;
   }
 }
