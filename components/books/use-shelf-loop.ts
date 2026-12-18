@@ -95,6 +95,8 @@ export function useShelfLoop(options: ShelfLoopOptions) {
         const book = bookRefs.current[i]
         const shadow = shadowRefs.current[i]
         if (slot) paintSlot(slot, pose)
+        // Hidden books (filtered out, off the ring, or flown out) skip the 3D writes; most of the 64 are hidden in orbit.
+        if (pose.o < HIDDEN_BELOW) return
         if (book) paintBook(book, pose, stage)
         if (shadow) paintShadow(shadow, pose, stage)
       })

@@ -22,7 +22,7 @@ export function LayoutSwitch({ className }: { className?: string }) {
           aria-pressed={layout === option.value}
           onClick={() => setLayout(option.value)}
           className={cn(
-            "rounded-full px-4 py-1.5 font-mono text-xs transition-colors",
+            "rounded-full px-4 py-1.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             layout === option.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
@@ -34,7 +34,7 @@ export function LayoutSwitch({ className }: { className?: string }) {
 }
 
 const ctaClass =
-  "pointer-events-auto mt-8 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+  "pointer-events-auto mt-8 inline-flex h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 
 /**
  * The hero's main CTA: morphs the orbit into the grid and back. Under reduced

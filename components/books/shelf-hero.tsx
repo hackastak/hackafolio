@@ -12,6 +12,7 @@ import { LayoutSwitch } from "./layout-switch"
 import { ShelfContext, type ShelfControls } from "./shelf-context"
 import { TopicChips } from "./topic-chips"
 import { useFocusView } from "./use-focus-view"
+import { useOnScreen } from "./use-on-screen"
 import { useReducedMotion } from "./use-reduced-motion"
 import { useShelfGestures } from "./use-shelf-gestures"
 import { useShelfLoop, type ShelfLiveInputs } from "./use-shelf-loop"
@@ -55,6 +56,7 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
   const [hovered, setHovered] = useState<number | null>(null)
   const [pointerInside, setPointerInside] = useState(false)
   const [toast, showToast] = useToastMessage()
+  const onScreen = useOnScreen(heroRef)
 
   const featured = useMemo(() => books.map((book) => book.featured === true), [books])
   const featuredBooks = useMemo(() => books.filter((book) => book.featured), [books])
@@ -147,10 +149,11 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
     <ShelfContext.Provider value={controls}>
       <section
         ref={heroRef}
-        aria-label="Featured books"
+        aria-label="Bookshelf"
         data-layout={effectiveLayout}
         data-dragging={gestures.dragging}
         data-focus={focusIndex !== null}
+        data-onscreen={onScreen}
         className="shelf-hero relative isolate h-[100svh] min-h-[620px] overflow-hidden"
         onPointerDown={gestures.onPointerDown}
         onPointerMove={onPointerMove}
@@ -186,10 +189,10 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
           ))}
         </div>
 
-        <p className="shelf-corner pointer-events-none absolute top-20 left-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
+        <p className="shelf-corner pointer-events-none absolute top-20 left-6 z-10 font-mono text-xs text-muted-foreground">
           {reducedMotion ? HINT_REDUCED : effectiveLayout === "grid" ? HINT_GRID : HINT}
         </p>
-        <p className="shelf-corner pointer-events-none absolute top-20 right-6 z-10 hidden font-mono text-xs text-muted-foreground md:block">
+        <p className="shelf-corner pointer-events-none absolute top-20 right-6 z-10 font-mono text-xs text-muted-foreground">
           {counter}
         </p>
 
@@ -207,9 +210,9 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
             selected={topic}
             onSelect={setTopic}
             label="Filter the shelf by topic"
-            className="max-w-5xl justify-center rounded-3xl bg-background/70 p-2 backdrop-blur"
+            className="shelf-chips max-w-5xl justify-center rounded-3xl bg-background/70 p-2 backdrop-blur"
           />
-          {!reducedMotion && <LayoutSwitch />}
+          {!reducedMotion && <LayoutSwitch className="shelf-switch" />}
         </div>
 
         {focusedBook && (

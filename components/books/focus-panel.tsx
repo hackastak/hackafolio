@@ -104,13 +104,13 @@ export function FocusPanel({ book, topic, position, total, coverOpen, onToggleCo
       <div className="mt-7 flex items-center justify-between border-t border-border pt-4">
         <button type="button" onClick={onPrev} className={cn(button, "px-3 text-muted-foreground hover:text-foreground")}>
           <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-          Previous
+          Previous<span className="sr-only"> book</span>
         </button>
         <span aria-hidden="true" className="font-mono text-xs text-muted-foreground">
           &larr; &rarr; keys · Esc
         </span>
         <button type="button" onClick={onNext} className={cn(button, "px-3 text-muted-foreground hover:text-foreground")}>
-          Next
+          Next<span className="sr-only"> book</span>
           <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </button>
       </div>

@@ -426,3 +426,13 @@ describe("focus view", () => {
     })
   })
 })
+
+describe("phones", () => {
+  it("uses a taller ring that spans most of the screen height", () => {
+    const phone = measureStage(375, 740)
+    const poses = settled({ stage: phone }, 6)
+    const ys = poses.map((p) => p.y)
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.75 * 740)
+    expect(Math.max(...ys)).toBeLessThan(740)
+  })
+})

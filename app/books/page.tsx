@@ -64,10 +64,10 @@ export default function BooksPage() {
         <main className="min-h-screen bg-background">
           <ShelfHero books={books} counter={`${books.length} books · ${topics.length} topics`}>
             <p className="font-mono text-sm text-accent">&gt; ls ~/books --featured</p>
-            <h1 className="mt-4 max-w-3xl text-[clamp(2.25rem,5.6vw,5.25rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-foreground">
+            <h1 aria-label={HEADLINE} className="mt-4 max-w-3xl text-[clamp(2rem,5.6vw,5.25rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-foreground">
               {HEADLINE_FIRST} <MiniBook /> {HEADLINE_REST.join(" ")}
             </h1>
-            <p className="mt-5 max-w-xl text-base text-muted-foreground md:text-lg">{SUBHEAD}</p>
+            <p className="mt-5 max-w-xl text-sm text-muted-foreground sm:text-base md:text-lg">{SUBHEAD}</p>
             <LayoutCta total={books.length} />
           </ShelfHero>
           <div id="all-books" className="mx-auto max-w-6xl scroll-mt-20 px-6 pt-16 pb-24">
