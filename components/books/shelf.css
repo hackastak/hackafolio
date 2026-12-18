@@ -56,6 +56,10 @@
   transform-style: preserve-3d;
   will-change: transform, opacity;
 }
+/* In the grid, books cover most of a phone screen: let vertical swipes scroll the page (a vertical drag cancels). */
+.shelf-hero[data-layout="grid"] .shelf-book {
+  touch-action: pan-y;
+}
 .shelf-hero[data-dragging="true"],
 .shelf-hero[data-dragging="true"] .shelf-book {
   cursor: grabbing;
@@ -385,6 +389,51 @@
   }
 }
 
+/* Phones (#45): corner text hidden, one scrolling row of chips, the layout switch pinned to the bottom center. */
+@media (max-width: 759px) {
+  .shelf-corner {
+    display: none;
+  }
+  .shelf-controls,
+  .shelf-hero[data-layout="grid"] .shelf-controls {
+    transform: none;
+  }
+  .shelf-controls {
+    top: calc(var(--H) - 8.5rem);
+  }
+  .shelf-hero[data-layout="grid"] .shelf-controls {
+    top: calc(var(--H) * 0.36);
+  }
+  .shelf-chips {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .shelf-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .shelf-switch {
+    position: fixed;
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    left: 50%;
+    z-index: 40;
+    transform: translateX(-50%);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.2s, visibility 0s;
+  }
+  .shelf-hero[data-onscreen="false"] .shelf-switch {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s, visibility 0s 0.2s;
+  }
+  .shelf-toast {
+    top: calc(var(--H) - 12rem);
+  }
+}
+
 .shelf-empty {
   top: calc(var(--H) * 0.62);
 }
@@ -401,6 +450,10 @@
   .shelf-panel,
   .shelf-backdrop {
     animation: none;
+  }
+  .shelf-book,
+  .shelf-hero[data-layout="grid"] .shelf-book {
+    touch-action: manipulation;
   }
   .shelf-hero,
   .shelf-copy,

@@ -110,8 +110,11 @@ export function BookSearch() {
         </kbd>
       </label>
 
+      <p className="sr-only" aria-live="polite">
+        {expanded ? (visible.length === 0 ? "No books match" : `${visible.length} ${visible.length === 1 ? "book matches" : "books match"}`) : ""}
+      </p>
       <div
-        className="absolute inset-x-0 top-full mt-2 overflow-hidden rounded-xl border border-border bg-card shadow-2xl"
+        className="absolute inset-x-0 top-full mt-2 overflow-hidden rounded-xl border border-border bg-card shadow-2xl max-sm:fixed max-sm:inset-x-4 max-sm:top-16"
         hidden={!expanded}
       >
         <ul id={listId} role="listbox" aria-label="Matching books" className="max-h-[60vh] overflow-y-auto py-1">

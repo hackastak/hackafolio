@@ -13,7 +13,7 @@ type TopicChipsProps = {
 }
 
 const chipBase =
-  "inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-xs transition-colors"
+  "inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
 
 /** Terminal-flag style topic filter. Clicking the active chip clears it. */
 export function TopicChips({ topics, counts, total, selected, onSelect, label = "Filter by topic", className }: TopicChipsProps) {
