@@ -12,8 +12,8 @@ describe("slugify", () => {
 })
 
 describe("book data", () => {
-  it("loads all 64 read books from the vault list", () => {
-    expect(books).toHaveLength(64)
+  it("loads all 65 read books from the vault list", () => {
+    expect(books).toHaveLength(65)
   })
 
   it("has unique slugs", () => {
@@ -48,6 +48,10 @@ describe("book data", () => {
       if (b.cover) expect(existsSync(join(process.cwd(), "public", b.cover)), b.cover).toBe(true)
     }
     expect(books.filter((b) => b.cover === null).length).toBeLessThanOrEqual(1)
+  })
+
+  it("only shows a Why that Hunter wrote (no draft tags left in)", () => {
+    for (const b of books) if (b.why) expect(b.why).not.toMatch(/\[inference\]/i)
   })
 
   it("features at most 12 books for the orbit", () => {
