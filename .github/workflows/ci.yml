@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Type-check, lint, build
+    name: Type-check, lint, test, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +33,8 @@ jobs:
       - run: pnpm typecheck
 
       - run: pnpm lint
+
+      - run: pnpm test
 
       # Build last: it's the slowest step, so fail fast on the cheap checks.
       # Note this hits the live Medium RSS feed to prerender /blog/[slug]; the
