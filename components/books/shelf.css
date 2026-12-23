@@ -322,7 +322,7 @@
   transform: translateY(calc(var(--H) * -0.27)) scale(0.52);
 }
 
-/* Topic chips and layout switch (#43): bottom of the first screen in orbit, under the headline in grid. */
+/* The topic picker lives in the centered headline block; the layout switch remains available below. */
 .shelf-controls {
   top: calc(var(--H) - 1.5rem);
   transform: translateY(-100%);
@@ -336,7 +336,8 @@
 /* Focus view (#44): the rest of the hero fades out; a backdrop catches clicks; the panel sits beside the book. */
 .shelf-hero[data-focus="true"] .shelf-copy,
 .shelf-hero[data-focus="true"] .shelf-controls,
-.shelf-hero[data-focus="true"] .shelf-corner {
+.shelf-hero[data-focus="true"] .shelf-corner,
+.shelf-hero[data-focus="true"] .shelf-hint {
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
@@ -389,11 +390,8 @@
   }
 }
 
-/* Phones (#45): corner text hidden, one scrolling row of chips, the layout switch pinned to the bottom center. */
+/* Phones (#45): the layout switch is pinned to the bottom center. */
 @media (max-width: 759px) {
-  .shelf-corner {
-    display: none;
-  }
   .shelf-controls,
   .shelf-hero[data-layout="grid"] .shelf-controls {
     transform: none;

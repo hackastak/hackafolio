@@ -30,14 +30,23 @@ export function measureStage(width: number, height: number): Stage {
 }
 
 export function ringFor(stage: Stage): Ring {
-  const { width: W, height: H, narrow } = stage
-  return createRing({ cx: W / 2, cy: 0.53 * H, rx: (narrow ? 0.5 : 0.42) * W, ry: (narrow ? 0.42 : 0.43) * H })
+  const { width: W, height: H, bookWidth: BW, bookHeight: BH } = stage
+  // Keep the complete hardcover inside the stage, including parallax, bob,
+  // hover scale, and the book's half-width/height. The ring itself is a smooth
+  // ellipse; header clearance comes from its size rather than bending its path.
+  const marginX = 0.6 * BW + 30
+  const marginY = 0.6 * BH + 24
+  return createRing({
+    cx: W / 2,
+    cy: H / 2,
+    rx: Math.max(0, W / 2 - marginX),
+    ry: Math.max(0, H / 2 - marginY),
+    exponent: 1,
+  })
 }
 
 export const seedOf = (i: number) => Math.sin(i * 91.7) * 0.5 + 0.5
 export const tiltOf = (i: number) => TILTS[i % TILTS.length]
-
-const smoothstep = (t: number) => t * t * (3 - 2 * t)
 
 /** Hidden, tiny, at the headline: where every book starts before the intro burst. */
 export function introPose(stage: Stage): Pose {
@@ -59,21 +68,13 @@ type OrbitContext = Readonly<{
   hovered: boolean
 }>
 
-/** Target pose for one book in the orbit: ring slot plus clearance, parallax, bob, tilt, repel, and hover. */
+/** Target pose for one book in the orbit: ring slot, parallax, bob, tilt, repel, and hover. */
 export function orbitPose({ stage, ring, index, slot, tiltOffset, count, phase, time, pointer, hovered }: OrbitContext): Pose {
-  const { width: W, height: H, bookWidth: BW, bookHeight: BH } = stage
+  const { width: W, height: H, bookWidth: BW } = stage
   const seed = seedOf(index)
   const home = ring.pointAt(phase / (2 * Math.PI) + slot / count)
   let { x, y } = home
   let s = 1
-
-  // Top clearance: books crossing the top center rise and shrink so the header stays clear.
-  const dx = Math.abs(x - W / 2)
-  if (dx < 0.2 * W && y < 0.53 * H) {
-    const f = smoothstep(1 - dx / (0.2 * W))
-    y -= f * (0.17 * H + 0.35 * BH)
-    s *= 1 - 0.25 * f
-  }
 
   const mx = pointer ? pointer.x / W : 0.5
   const my = pointer ? pointer.y / H : 0.5

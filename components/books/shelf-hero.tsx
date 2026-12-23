@@ -23,8 +23,6 @@ type ShelfHeroProps = {
   books: ReadonlyArray<Book>
   /** Server-rendered headline copy, centered inside the orbit. */
   children: ReactNode
-  /** Corner counter, bottom right (e.g. "64 books · 6 topics"); hidden on phones. */
-  counter: string
 }
 
 const THROW_TOASTS = ["Nice throw.", "Whoosh.", "That one flew.", "Easy, it's a hardcover.", "Boomerang book."]
@@ -40,9 +38,9 @@ const HINT_REDUCED = "Click a book to open it"
  * the topic chips and header search filter it. Clicking a book opens it in
  * the focus view.
  */
-export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
+export function ShelfHero({ books, children }: ShelfHeroProps) {
   const reducedMotion = useReducedMotion()
-  const { visible, layout, topic, setTopic } = useBooks()
+  const { visible, layout, topic, setTopic, setLayout } = useBooks()
   const heroRef = useRef<HTMLElement>(null)
   const sizerRef = useRef<HTMLDivElement>(null)
   const wakeRef = useRef<() => void>(() => {})
@@ -165,11 +163,26 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
         <div ref={sizerRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[100svh] min-h-[620px]" />
 
         {/* Copy comes first in the DOM so its CTA is the first tab stop; z-10 keeps it above the books. */}
-        <div className="shelf-copy pointer-events-none absolute inset-x-0 top-0 z-10 flex flex-col items-center justify-center px-6 text-center">
+        <div className="shelf-copy pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center justify-center px-6 text-center">
           {children}
+          <TopicChips
+            topics={topics}
+            counts={counts}
+            total={books.length}
+            selected={topic}
+            onSelect={setTopic}
+            onBrowseAll={() => setLayout(layout === "grid" ? "orbit" : "grid")}
+            browseAllHref={reducedMotion ? "#all-books" : undefined}
+            browseAllLabel={layout === "grid" && !reducedMotion ? "Back to Orbit" : undefined}
+            label="Filter the shelf by topic"
+            className="shelf-chips pointer-events-auto mt-6 w-full max-w-[34rem] justify-center rounded-3xl bg-background/70 p-2 backdrop-blur"
+          />
+          <p className="shelf-hint mt-4 font-mono text-xs text-muted-foreground">
+            {reducedMotion ? HINT_REDUCED : effectiveLayout === "grid" ? HINT_GRID : HINT}
+          </p>
         </div>
 
-        <div className="shelf-stage absolute inset-0">
+        <div className="shelf-stage absolute inset-0 z-0">
           {books.map((book, i) => (
             <div key={book.slug} className="shelf-slot" ref={(el) => { slotRefs.current[i] = el }}>
               <div aria-hidden="true" className="shelf-shadow" ref={(el) => { shadowRefs.current[i] = el }} />
@@ -189,29 +202,13 @@ export function ShelfHero({ books, children, counter }: ShelfHeroProps) {
           ))}
         </div>
 
-        <p className="shelf-corner pointer-events-none absolute top-20 left-6 z-10 font-mono text-xs text-muted-foreground">
-          {reducedMotion ? HINT_REDUCED : effectiveLayout === "grid" ? HINT_GRID : HINT}
-        </p>
-        <p className="shelf-corner pointer-events-none absolute top-20 right-6 z-10 font-mono text-xs text-muted-foreground">
-          {counter}
-        </p>
-
         {visible.length === 0 && (
           <p role="status" className="shelf-empty absolute inset-x-0 z-10 px-6 text-center text-muted-foreground">
             No books match. Try another topic or search.
           </p>
         )}
 
-        <div className="shelf-controls absolute inset-x-0 z-20 flex flex-col items-center gap-3 px-4">
-          <TopicChips
-            topics={topics}
-            counts={counts}
-            total={books.length}
-            selected={topic}
-            onSelect={setTopic}
-            label="Filter the shelf by topic"
-            className="shelf-chips max-w-5xl justify-center rounded-3xl bg-background/70 p-2 backdrop-blur"
-          />
+        <div className="shelf-controls absolute inset-x-0 z-30 flex flex-col items-center gap-3 px-4">
           {!reducedMotion && <LayoutSwitch className="shelf-switch" />}
         </div>
 
