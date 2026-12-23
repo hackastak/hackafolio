@@ -3,7 +3,6 @@ import Link from "next/link"
 import { BookBrowser } from "@/components/books/book-browser"
 import { BooksProvider } from "@/components/books/books-state"
 import { BooksHeader } from "@/components/books/books-header"
-import { LayoutCta } from "@/components/books/layout-switch"
 import { MiniBook } from "@/components/books/mini-book"
 import { ShelfHero } from "@/components/books/shelf-hero"
 import { HEADLINE, PAGE_NAME, SUBHEAD, books, topics } from "@/components/books/content"
@@ -62,13 +61,12 @@ export default function BooksPage() {
       <BooksProvider books={books}>
         <BooksHeader />
         <main className="min-h-screen bg-background">
-          <ShelfHero books={books} counter={`${books.length} books · ${topics.length} topics`}>
+          <ShelfHero books={books}>
             <p className="font-mono text-sm text-accent">&gt; ls ~/books --featured</p>
             <h1 aria-label={HEADLINE} className="mt-4 max-w-3xl text-[clamp(2rem,5.6vw,5.25rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-foreground">
               {HEADLINE_FIRST} <MiniBook /> {HEADLINE_REST.join(" ")}
             </h1>
             <p className="mt-5 max-w-xl text-sm text-muted-foreground sm:text-base md:text-lg">{SUBHEAD}</p>
-            <LayoutCta total={books.length} />
           </ShelfHero>
           <div id="all-books" className="mx-auto max-w-6xl scroll-mt-20 px-6 pt-16 pb-24">
             <BookBrowser topics={topics} />

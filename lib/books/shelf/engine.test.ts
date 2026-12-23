@@ -49,7 +49,7 @@ describe("intro", () => {
   it("bursts the books out to the ring", () => {
     for (const p of settled()) {
       expect(p.o).toBeGreaterThan(0.95)
-      expect(Math.hypot(p.x - W / 2, p.y - 0.53 * H)).toBeGreaterThan(0.3 * H)
+      expect(Math.hypot(p.x - W / 2, p.y - H / 2)).toBeGreaterThan(0.25 * H)
     }
   })
 })
@@ -63,12 +63,22 @@ describe("orbit", () => {
     expect(Math.max(...moved)).toBeGreaterThan(10)
   })
 
-  it("lifts and shrinks books crossing the top center so the header stays clear", () => {
-    const topCenter = settled().filter((p) => Math.abs(p.x - W / 2) < 0.1 * W && p.y < 0.4 * H)
-    expect(topCenter.length).toBeGreaterThan(0)
-    for (const p of topCenter) {
-      expect(p.s).toBeLessThan(0.9)
-      expect(p.y).toBeLessThan(0.1 * H)
+  it("keeps orbit books inside the stage at every sampled angle and viewport size", () => {
+    for (const sample of [
+      measureStage(1440, 900),
+      measureStage(900, 700),
+      measureStage(375, 740),
+    ]) {
+      const inputs = { ...base, stage: sample }
+      const poses = run(createShelfEngine(N), inputs, 18)
+      const horizontalRadius = sample.bookWidth * 0.6
+      const verticalRadius = sample.bookHeight * 0.6
+      for (const pose of poses) {
+        expect(pose.x - horizontalRadius).toBeGreaterThanOrEqual(0)
+        expect(pose.x + horizontalRadius).toBeLessThanOrEqual(sample.width)
+        expect(pose.y - verticalRadius).toBeGreaterThanOrEqual(0)
+        expect(pose.y + verticalRadius).toBeLessThanOrEqual(sample.height)
+      }
     }
   })
 
@@ -428,11 +438,14 @@ describe("focus view", () => {
 })
 
 describe("phones", () => {
-  it("uses a taller ring that spans most of the screen height", () => {
+  it("uses a safe ellipse that spans the phone without leaving the stage", () => {
     const phone = measureStage(375, 740)
     const poses = settled({ stage: phone }, 6)
     const ys = poses.map((p) => p.y)
-    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.75 * 740)
-    expect(Math.max(...ys)).toBeLessThan(740)
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.4 * 740)
+    for (const pose of poses) {
+      expect(pose.y - phone.bookHeight * 0.6).toBeGreaterThanOrEqual(0)
+      expect(pose.y + phone.bookHeight * 0.6).toBeLessThanOrEqual(phone.height)
+    }
   })
 })
